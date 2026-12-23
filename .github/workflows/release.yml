@@ -1,7 +1,8 @@
 name: Release
 
-# A tag vX.Y.Z builds the app, signs it with the Developer ID, notarizes it and publishes the zip (plus its
-# .sha256) as a GitHub Release. Started by hand it does the same but publishes nothing: the zip is an artifact.
+# A tag vX.Y.Z builds the app, signs it with the Developer ID, notarizes it and publishes a disk image
+# for people and a zip for the app's updater (plus their .sha256) as a GitHub Release. Started by hand it does the
+# same but publishes nothing: they are an artifact.
 #
 # Secrets: the w0ts org secrets, shared by all repos:
 #   MACOS_CERTIFICATE_P12, MACOS_CERTIFICATE_PWD       the "Developer ID Application" certificate and its key
@@ -60,6 +61,7 @@ jobs:
 
       - name: Build, sign, notarize, package
         env:
+          DEVELOPER_ID_APP: ${{ secrets.DEVELOPER_ID_APP }}
           NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
           NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
           NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
@@ -85,10 +87,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # A draft until its files are there: apps that check meanwhile must not find a release without them.
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "Brol ${TAG#v}" --generate-notes
+            gh release create "$TAG" --draft --verify-tag --title "Brol ${TAG#v}" --generate-notes
           fi
-          gh release upload "$TAG" dist/*.zip dist/*.sha256 --clobber
+          gh release upload "$TAG" dist/*.dmg dist/*.zip dist/*.sha256 --clobber
+          gh release edit "$TAG" --draft=false
 
       - name: Remove the signing keychain
         if: always()

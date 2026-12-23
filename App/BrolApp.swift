@@ -21,9 +21,12 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         LogitechModule(), GesturesModule(),
     ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
+    private let updater = Updater()
     private var statusItem: NSStatusItem?
     /// The widest title of any tab, measured each time the menu opens.
     private var menuTitleWidth: CGFloat = 0
+    /// How many items stay at the top when another tab is picked: the update, if any, and the tabs.
+    private var fixedItems = 0
     private var signalSources: [DispatchSourceSignal] = []
     private var appLaunches: NSKeyValueObservation?
     private var permissionRetry = PermissionRetry()
@@ -34,6 +37,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
 
     var modules: [any BrolModule] { registry.modules }
     var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
+    var checksForUpdates: Bool { updater.isEnabled }
 
     static func main() {
         let app = NSApplication.shared
@@ -60,6 +64,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         }
         refreshIcon()
         quitOnSignals()
+        updater.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -113,6 +118,13 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         let sections = registry.modules.filter(registry.isRunning).map { (module: $0, items: $0.menuItems()) }
         let tabbed = sections.filter { !$0.items.isEmpty }.map(\.module)
         menuTitleWidth = MenuWidth.widest(of: sections.flatMap(\.items))
+        if let update = updater.menuItem(onFailure: { [weak self] reason in
+            self?.confirm("Could not update Brol", "\(reason)\nThe release page opens instead.", "OK")
+        }) {
+            menu.addItem(update)
+            menu.addItem(.separator())
+        }
+        fixedItems = menu.numberOfItems
         let remembered = UserDefaults.standard.string(forKey: MenuTabs.key)
         if let selected = MenuTabs.selected(among: tabbed.map(\.id), remembered: remembered) {
             let tabs = NSMenuItem()
@@ -121,16 +133,16 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
                 if let menu { self?.showSection(id, in: menu) }
             }
             menu.addItem(tabs)
+            fixedItems = menu.numberOfItems
             showSection(selected, in: menu)
         } else {
             showSection(nil, in: menu)
         }
     }
 
-    /// Replaces everything under the tabs, so that the open menu follows the picked tab.
+    /// Replaces everything under the fixed items, so that the open menu follows the picked tab.
     private func showSection(_ id: String?, in menu: NSMenu) {
-        let tabCount = menu.items.first?.view is ModuleTabsView ? 1 : 0
-        while menu.numberOfItems > tabCount { menu.removeItem(at: tabCount) }
+        while menu.numberOfItems > fixedItems { menu.removeItem(at: fixedItems) }
         if let module = registry.modules.first(where: { $0.id == id }) {
             menu.addItem(NSMenuItem.sectionHeader(title: module.title))
             module.menuItems().forEach(menu.addItem)
@@ -260,6 +272,10 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
             NSApp.activate()
             NSAlert(error: error).runModal()
         }
+    }
+
+    func toggleUpdateCheck() {
+        updater.toggle()
     }
 
     @objc private func quit() {

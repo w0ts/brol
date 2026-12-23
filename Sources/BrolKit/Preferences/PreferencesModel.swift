@@ -6,10 +6,12 @@ import Observation
 public protocol PreferencesHost: AnyObject {
     var modules: [any BrolModule] { get }
     var opensAtLogin: Bool { get }
+    var checksForUpdates: Bool { get }
     func snapshot(of module: any BrolModule) -> ModuleSnapshot
     /// The same path as the menu's: it asks to quit a standalone app first.
     func setModule(_ id: String, enabled: Bool)
     func toggleOpenAtLogin()
+    func toggleUpdateCheck()
 }
 
 /// What the window shows. The shell calls `refresh` whenever something may have changed.
@@ -19,6 +21,7 @@ public final class PreferencesModel {
     @ObservationIgnored private weak var host: (any PreferencesHost)?
     public private(set) var modules: [ModuleSnapshot] = []
     public private(set) var opensAtLogin = false
+    public private(set) var checksForUpdates = false
     public private(set) var granted: Set<ModulePermission> = []
     public var selection: PaneID = .general {
         didSet { if selection != oldValue { onChange() } }
@@ -45,6 +48,7 @@ public final class PreferencesModel {
         // Only real changes, so that the panes are not redrawn every two seconds for nothing.
         if allowed != granted { granted = allowed }
         if login != opensAtLogin { opensAtLogin = login }
+        if host.checksForUpdates != checksForUpdates { checksForUpdates = host.checksForUpdates }
         if next != modules { modules = next }
         onChange()
     }
@@ -56,6 +60,11 @@ public final class PreferencesModel {
 
     func toggleOpenAtLogin() {
         host?.toggleOpenAtLogin()
+        refresh()
+    }
+
+    func toggleUpdateCheck() {
+        host?.toggleUpdateCheck()
         refresh()
     }
 

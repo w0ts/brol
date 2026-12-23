@@ -104,6 +104,13 @@ struct GeneralPane: View {
                     get: { model.opensAtLogin },
                     set: { _ in model.toggleOpenAtLogin() }
                 ))
+                Toggle(isOn: Binding(
+                    get: { model.checksForUpdates },
+                    set: { _ in model.toggleUpdateCheck() }
+                )) {
+                    Text("Check for updates")
+                    Text("This is Brol \(UpdateCheck.currentVersion)")
+                }
             }
             Section("Modules") {
                 ForEach(model.modules) { module in

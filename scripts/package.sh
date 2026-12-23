@@ -1,12 +1,18 @@
 #!/bin/bash
-# Builds Brol.app and leaves dist/Brol-<version>.zip (the app and the licences of the code in it) and its .sha256.
-# Signed with the identity in Local.xcconfig, ad hoc without one. Environment (all optional):
+# Builds Brol.app and leaves in dist/, each with its .sha256 and holding the app and the licences of the code in it:
+#   Brol-<version>.dmg   what people download
+#   Brol-<version>.zip   what the app's own updater installs (Sources/BrolKit/Updates)
+# The app is signed with the identity in Local.xcconfig, ad hoc without one. Environment (all optional):
 #   TAG            release tag vX.Y.Z: the app's version (default: the one in project.yml)
 #   BUILD_NUMBER   CFBundleVersion
 #   JOBS           parallel build jobs
-#   NOTARY_APPLE_ID, NOTARY_TEAM_ID, NOTARY_PASSWORD   all three: the app is notarized and stapled
+#   NOTARY_APPLE_ID, NOTARY_TEAM_ID, NOTARY_PASSWORD   all three: the app and the disk image are notarized and stapled
+#   DEVELOPER_ID_APP, CODESIGN_KEYCHAIN   signs the disk image (see Vendor/caps-canaveral/packaging/macos/sign.sh)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# The disk image comes last: say so now rather than after the build.
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "the disk image needs Python 3.11 or later" >&2; exit 1; }
 
 SETTINGS=()
 if [ -n "${TAG:-}" ]; then
@@ -58,7 +64,9 @@ ditto "$APP" "$work/$NAME/Brol.app"
 
 rm -rf dist
 mkdir dist
-ditto -c -k --keepParent "$work/$NAME" "dist/$NAME.zip"
-(cd dist && shasum -a 256 "$NAME.zip" > "$NAME.zip.sha256")
+ditto -c -k "$work/$NAME" "dist/$NAME.zip"
+packaging/dmg/make-dmg.sh "$work/$NAME" "dist/$NAME.dmg"
+Vendor/caps-canaveral/packaging/macos/sign.sh "dist/$NAME.dmg"
+(cd dist && for file in "$NAME.dmg" "$NAME.zip"; do shasum -a 256 "$file" > "$file.sha256"; done)
 ls "$licences"
-echo "packaged: dist/$NAME.zip"
+echo "packaged: dist/$NAME.dmg and .zip"
