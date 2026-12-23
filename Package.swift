@@ -12,5 +12,6 @@ let package = Package(
         .target(name: "BrolKit"),
         .testTarget(name: "BrolKitTests", dependencies: ["BrolKit"]),
         .testTarget(name: "MiddleClickTests", dependencies: ["MiddleClick"]),
+        .testTarget(name: "MicMuteTests", dependencies: ["MicMute"]),
     ] + modules.map { .target(name: $0, dependencies: ["BrolKit"], path: "Modules/\($0)") }
 )
