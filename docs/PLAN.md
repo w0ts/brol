@@ -49,3 +49,8 @@ The old repos stay releasable on their own.
 ## Settings
 
 Every ported module reads and writes the standalone app's existing preferences and data in place (not a copy).
+
+## State (2026-12-23)
+
+Built and installed, not yet tried (docs/TRY.md). Nothing after the first commit is pushed: the User wants
+to try Brol first. Then push the `brol` branch of each patched submodule, then `main`.
