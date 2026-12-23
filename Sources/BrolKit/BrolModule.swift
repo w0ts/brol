@@ -13,6 +13,8 @@ public protocol BrolModule: AnyObject {
     var id: String { get }
     var title: String { get }
     var permissions: [ModulePermission] { get }
+    /// Apps the shell offers to quit before this module starts.
+    var standaloneApps: [StandaloneApp] { get }
     /// Set by the shell; a module calls it when its icon or menu items changed.
     var onChange: () -> Void { get set }
     /// Replaces the shell's icon while this module has something to show (a muted mic).
@@ -26,5 +28,6 @@ public protocol BrolModule: AnyObject {
 
 public extension BrolModule {
     var permissions: [ModulePermission] { [] }
+    var standaloneApps: [StandaloneApp] { [] }
     var statusImage: NSImage? { nil }
 }

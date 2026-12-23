@@ -17,6 +17,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
     ])
+    private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
 
@@ -37,7 +38,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for module in registry.modules {
             module.onChange = { [weak self] in self?.refreshIcon() }
         }
-        registry.startEnabled()
+        Task { await startEnabledModules() }
         refreshIcon()
         quitOnSignals()
     }
@@ -103,8 +104,50 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleModule(_ sender: NSMenuItem) {
         guard let module = registry.modules.first(where: { $0.id == sender.representedObject as? String }) else { return }
-        registry.setEnabled(module, !registry.isEnabled(module))
+        guard !registry.isEnabled(module) else {
+            registry.setEnabled(module, false)
+            return refreshIcon()
+        }
+        Task {
+            guard await clearStandaloneApps(for: module) else { return }
+            registry.setEnabled(module, true)
+            refreshIcon()
+        }
+    }
+
+    /// The old apps come back through their login items, so this is asked at every launch too.
+    private func startEnabledModules() async {
+        for module in registry.modules where registry.isEnabled(module) {
+            if await clearStandaloneApps(for: module) { registry.setEnabled(module, true) }
+        }
         refreshIcon()
+    }
+
+    /// True when nothing stands in the way: no standalone app runs, or the user let Brol quit it.
+    private func clearStandaloneApps(for module: any BrolModule) async -> Bool {
+        let running = quitter.running(among: module.standaloneApps)
+        guard !running.isEmpty else { return true }
+        let names = running.map(\.name).joined(separator: ", ")
+        guard confirm("\(names) is running", "Brol can quit it and switch on \(module.title).", "Quit \(names)") else {
+            return false
+        }
+        let left = await quitter.quit(running)
+        guard left.isEmpty else {
+            confirm("\(left.map(\.name).joined(separator: ", ")) did not quit", "\(module.title) stays off.", "OK")
+            return false
+        }
+        return true
+    }
+
+    @discardableResult
+    private func confirm(_ title: String, _ message: String, _ action: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: action)
+        if action != "OK" { alert.addButton(withTitle: "Not Now") }
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     @objc private func toggleLoginItem() {

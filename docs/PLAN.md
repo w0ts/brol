@@ -45,3 +45,7 @@ The old repos stay releasable on their own.
 4. Claude adds Rectangle.
 5. Claude adds Maccy.
 6. Claude adds the BetterTouchTool parts, drawn gestures last.
+
+## Settings
+
+Every ported module reads and writes the standalone app's existing preferences and data in place (not a copy).
