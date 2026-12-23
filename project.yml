@@ -18,7 +18,14 @@ targets:
   Brol:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      # Rectangle looks its images, strings and storyboards up in the main bundle.
+      - path: Vendor/Rectangle/Rectangle/Assets.xcassets
+      - path: Vendor/Rectangle/Rectangle/Localizable.xcstrings
+      - path: Vendor/Rectangle/Rectangle/mul.lproj/Main.xcstrings
+      - path: Vendor/Rectangle/Rectangle/Base.lproj/Main.storyboard
+      - path: Vendor/Rectangle/Rectangle/Logging/LogViewer.storyboard
     dependencies:
       - package: BrolKit
         product: BrolModules
@@ -30,4 +37,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol
         CODE_SIGN_IDENTITY: "$(inherited)"
+        # Rectangle's asset catalog has an AppIcon set, which is not Brol's icon.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         DEVELOPMENT_TEAM: "$(inherited)"
