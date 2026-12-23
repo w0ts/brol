@@ -4,6 +4,9 @@ import PackageDescription
 /// One library per module, each in its own folder, so that work on one module never touches another.
 let modules = ["MicMute", "Launcher", "ClaudeVoice", "Widgets", "Windows", "Clipboard", "MiddleClick"]
 
+/// What a module needs besides BrolKit: the logic it takes from a submodule in Vendor/.
+let extraDependencies: [String: [Target.Dependency]] = ["Launcher": ["CapsCanaveralCore"]]
+
 let package = Package(
     name: "BrolKit",
     platforms: [.macOS(.v26)],
@@ -11,5 +14,9 @@ let package = Package(
     targets: [
         .target(name: "BrolKit"),
         .testTarget(name: "BrolKitTests", dependencies: ["BrolKit"]),
-    ] + modules.map { .target(name: $0, dependencies: ["BrolKit"], path: "Modules/\($0)") }
+        .target(name: "CapsCanaveralCore", path: "Vendor/caps-canaveral/Sources/CapsCanaveralCore"),
+        .testTarget(name: "LauncherTests", dependencies: ["Launcher", "CapsCanaveralCore"]),
+    ] + modules.map {
+        .target(name: $0, dependencies: ["BrolKit"] + (extraDependencies[$0] ?? []), path: "Modules/\($0)")
+    }
 )

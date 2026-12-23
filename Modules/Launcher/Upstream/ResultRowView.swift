@@ -1,0 +1,1 @@
+../../../Vendor/caps-canaveral/Sources/CapsCanaveral/ResultRowView.swift
