@@ -1,4 +1,5 @@
 import AppKit
+import BrolKit
 import CapsCanaveralCore
 
 /// Everything the running launcher holds; made at module start, undone by `stop`.
@@ -15,7 +16,6 @@ final class LauncherSession {
     private let hotKeys: HotKeyCenter
     private var deviceWatcher: DeviceWatcher?
     private var wakeObserver: (any NSObjectProtocol)?
-    private var installedMenu: NSMenu?
     private var apps: [AppEntry]
     private let settingsPanes = SettingsIndex.scan()
     private var isScanning = false
@@ -41,7 +41,7 @@ final class LauncherSession {
         launcher.apps = { [unowned self] in apps }
         launcher.memory = { [unowned self] in memory }
         launcher.onOpen = { [unowned self] app, typed in open(app, typed: typed) }
-        installMainMenu()
+        EditMenu.ensureInstalled()
         registerHotKeys()
         applyRemap()
         startWatchdog()
@@ -58,7 +58,6 @@ final class LauncherSession {
         deviceWatcher = nil
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         wakeObserver = nil
-        if let installedMenu, NSApp.mainMenu === installedMenu { NSApp.mainMenu = nil }
         Self.activeSession = nil
         guard restoreCapsLock else { return }
         do {
@@ -191,13 +190,6 @@ final class LauncherSession {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.applyRemap() }
         }
-    }
-
-    /// Cut, copy and paste reach the launcher's text field only through a main menu.
-    private func installMainMenu() {
-        guard NSApp.mainMenu == nil else { return }
-        MainMenu.install()
-        installedMenu = NSApp.mainMenu
     }
 
     private static func showAlert(_ title: String, _ message: String) {

@@ -1,4 +1,7 @@
 // Ad-hoc by default; put your identity in the git-ignored Local.xcconfig.
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =
+// MyWidgets' settings: its App Group (team prefixed, shared with the standalone app) and its config file type.
+WIDGETS_APP_GROUP = $(DEVELOPMENT_TEAM).group.com.motscousus.MyWidgets
+WIDGETS_CONFIG_UTI = com.motscousus.MyWidgets.config
 #include? "Local.xcconfig"

@@ -10,6 +10,9 @@ let extraDependencies: [String: [Target.Dependency]] = ["Launcher": ["CapsCanave
 /// Folders of a module that belong to an app extension or a helper, built by the Xcode project instead.
 let excludedSources: [String: [String]] = ["ClaudeVoice": ["Marker"]]
 
+/// Modules built from sources written for Swift 5 mode.
+let swift5Modules: Set<String> = ["ClaudeVoice", "Widgets"]
+
 let package = Package(
     name: "BrolKit",
     platforms: [.macOS(.v26)],
@@ -20,12 +23,12 @@ let package = Package(
         .target(name: "CapsCanaveralCore", path: "Vendor/caps-canaveral/Sources/CapsCanaveralCore"),
         .testTarget(name: "LauncherTests", dependencies: ["Launcher", "CapsCanaveralCore"]),
         .testTarget(name: "ClaudeVoiceTests", dependencies: ["ClaudeVoice"]),
+        .testTarget(name: "WidgetsTests", dependencies: ["Widgets"]),
     ] + modules.map {
         .target(
             name: $0, dependencies: ["BrolKit"] + (extraDependencies[$0] ?? []), path: "Modules/\($0)",
             exclude: excludedSources[$0] ?? [],
-            // Claude Voice's sources are written for Swift 5 mode.
-            swiftSettings: $0 == "ClaudeVoice" ? [.swiftLanguageMode(.v5)] : []
+            swiftSettings: swift5Modules.contains($0) ? [.swiftLanguageMode(.v5)] : []
         )
     }
 )
