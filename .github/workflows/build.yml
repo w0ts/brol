@@ -3,6 +3,8 @@ name: Build
 on:
   push:
     branches: [main]
+    # Nothing here is in the app: no build on the User's Mac for it.
+    paths-ignore: ['site/**', 'site.json', 'README.md', '.github/workflows/pages.yml', 'docs/**']
   pull_request:
 
 permissions:
