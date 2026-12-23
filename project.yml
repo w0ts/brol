@@ -18,7 +18,15 @@ targets:
   Brol:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      # Maccy's code looks its strings, images and sounds up in the main bundle (docs/maccy.md).
+      - path: Vendor/Maccy/Maccy
+        name: MaccyResources
+        includes: ["**/*.strings", "**/*.stringsdict", "Assets.xcassets", "Sounds/*.caf"]
+        buildPhase: resources
+      - path: Modules/Clipboard/Maccy-LICENSE.txt
+        buildPhase: resources
     dependencies:
       - package: BrolKit
         product: BrolModules
@@ -29,5 +37,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         CODE_SIGN_IDENTITY: "$(inherited)"
         DEVELOPMENT_TEAM: "$(inherited)"
