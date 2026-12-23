@@ -8,7 +8,7 @@ enum StartProblem: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .standaloneRunning: "quit Rectangle first"
-        case .noAccessibility: "allow Brol under Accessibility, then switch it on again"
+        case .noAccessibility: "allow Brol to control the Mac (see Preferences)"
         }
     }
 

@@ -48,7 +48,7 @@ public final class MiddleClickModule: BrolModule {
         var items = [note(status)] + systemGestures().conflicts.map { note("⚠︎ \($0)") }
         if !AXIsProcessTrusted() {
             let allow = NSMenuItem(
-                title: "Allow in Accessibility…", action: #selector(AccessibilityRequest.ask), keyEquivalent: ""
+                title: "Allow Control of the Mac…", action: #selector(AccessibilityRequest.ask), keyEquivalent: ""
             )
             allow.target = AccessibilityRequest.shared
             items.append(allow)

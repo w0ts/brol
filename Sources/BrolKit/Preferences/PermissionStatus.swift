@@ -8,11 +8,16 @@ import Speech
 public extension ModulePermission {
     var title: String {
         switch self {
-        case .accessibility: "Accessibility"
+        case .accessibility: Self.accessibilityPaneName
         case .inputMonitoring: "Input Monitoring"
         case .microphone: "Microphone"
         case .speechRecognition: "Speech Recognition"
         }
+    }
+
+    /// macOS 27.3 moved apps like Brol out of "Accessibility", which now takes assistive tools only.
+    static var accessibilityPaneName: String {
+        if #available(macOS 27.3, *) { "System & App Protection Override" } else { "Accessibility" }
     }
 
     var isGranted: Bool {

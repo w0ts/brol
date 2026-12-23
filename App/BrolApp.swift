@@ -23,6 +23,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private var appLaunches: NSKeyValueObservation?
+    private var permissionRetry = PermissionRetry()
+    private var permissionWait: Task<Void, Never>?
     /// Modules being switched on, maybe with a question open; another switch for them is ignored meanwhile.
     private var switching: Set<String> = []
     private lazy var preferences = PreferencesWindow(host: self)
@@ -163,6 +165,24 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         switching.remove(module.id)
         registry.setEnabled(module, cleared)
         moduleChanged()
+        if registry.failures[module.id] != nil { retryWhenPermitted(module) }
+    }
+
+    /// macOS tells nobody when a permission is granted, so it is looked up while a module waits for one.
+    private func retryWhenPermitted(_ module: any BrolModule) {
+        permissionRetry.failed(module.id, needing: module.permissions, isGranted: { $0.isGranted })
+        guard permissionWait == nil, !permissionRetry.isEmpty else { return }
+        permissionWait = Task { [weak self] in
+            while let self, !permissionRetry.isEmpty {
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                for id in permissionRetry.ready(isGranted: { $0.isGranted }) {
+                    guard let module = modules.first(where: { $0.id == id }),
+                          registry.isEnabled(module), !registry.isRunning(module) else { continue }
+                    await switchOn(module)
+                }
+            }
+            self?.permissionWait = nil
+        }
     }
 
     /// Not the workspace's launch notification: it is not posted for menu bar apps.

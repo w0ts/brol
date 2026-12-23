@@ -13,7 +13,7 @@ Nothing here has been run yet: tests and builds only.
 
 4. Open Brol, then switch modules on one at a time under **Modules** (or in **Preferences…**). If the old app is running,
    Brol asks and quits it.
-5. Grant what macOS asks for: Accessibility; access to Maccy's data; microphone and speech recognition
+5. Grant what macOS asks for: control of the Mac (on macOS 27.3: System Settings → Privacy & Security → System & App Protection Override → + Brol → OK on all five rows); access to Maccy's data; microphone and speech recognition
    (Claude Voice replies).
 
 ## Check
