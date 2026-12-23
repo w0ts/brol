@@ -27,10 +27,51 @@ struct BTTImportTests {
         #expect(BTTImport.shortcut(from: nil) == nil)
     }
 
-    @Test func rowsWithoutAShortcutAreSkippedAndNamed() {
-        let report = BTTImport.convert([row(), row(shortcut: "-1", action: 23, name: "down-right"), row(appSpecific: true)])
+    @Test func mediaAndMaximizeActionsAreImported() {
+        let report = BTTImport.convert([21, 23, 26, 27].map { row(shortcut: "-1", action: $0) })
+        #expect(report.gestures.map(\.action) == [
+            .window(.maximize), .media(.playPause), .media(.previousTrack), .media(.nextTrack),
+        ])
+        #expect(report.skipped.isEmpty)
+    }
+
+    @Test func otherRowsAreSkippedAndNamed() {
+        let report = BTTImport.convert([row(), row(shortcut: "-1", action: 22, name: "m"), row(appSpecific: true)])
         #expect(report.gestures.map(\.name) == ["C"])
-        #expect(report.skipped == ["down-right: Play/Pause is not a keyboard shortcut", "C: set for one app only"])
+        #expect(report.skipped == ["m: Mute is not supported", "C: set for one app only"])
+    }
+
+    @Test func aSecondImportAddsOnlyWhatIsMissing() {
+        let shortcuts = BTTImport.convert([row()]).gestures
+        let renamed = shortcuts.map { $0.renamed("mine") }
+        let everything = BTTImport.convert([row(), row(shortcut: "-1", action: 23, name: "down-right")]).gestures
+        let merged = BTTImport.merge(everything, into: renamed)
+        #expect(merged.map(\.name) == ["mine", "down-right"])
+        #expect(BTTImport.merge(everything, into: merged) == merged)
+    }
+
+    @Test func maximizeDrawnLikeAnotherGestureBecomesACorner() {
+        let diagonal = stroke([(0, 300), (300, 0)])
+        let rows = [
+            BTTRow(name: "up right", templates: [diagonal], shortcut: "59,126", action: -1, isEnabled: true,
+                   isAppSpecific: false, isPresetActive: true),
+            BTTRow(name: "up-right", templates: [diagonal], shortcut: "-1", action: 21, isEnabled: true,
+                   isAppSpecific: false, isPresetActive: true),
+        ]
+        let merged = BTTImport.merge(BTTImport.convert(rows).gestures, into: [])
+        #expect(merged.map(\.name) == ["up right", "up then right"])
+        let recognizer = Recognizer(gestures: merged)
+        #expect(recognizer.match(diagonal)?.gesture.name == "up right")
+        #expect(recognizer.match(stroke([(0, 300), (0, 0), (300, 0)]))?.gesture.action == .window(.maximize))
+        // Far enough apart that neither is ever taken for the other when drawn cleanly.
+        let corner = Recognizer.vector(stroke([(0, 300), (0, 0), (300, 0)]))!
+        #expect(Recognizer.distance(Recognizer.vector(diagonal)!, corner) > Recognizer.threshold)
+    }
+
+    @Test func maximizeKeepsItsOwnShapeWhenNothingElseLooksLikeIt() {
+        let merged = BTTImport.merge(BTTImport.convert([row(shortcut: "-1", action: 21, name: "m")]).gestures, into: [])
+        #expect(merged.map(\.name) == ["m"])
+        #expect(merged.first?.templates == [line])
     }
 
     @Test func switchedOffRowsAndPresetsImportSwitchedOff() {

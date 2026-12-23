@@ -2,14 +2,14 @@ import AppKit
 import ApplicationServices
 import BrolKit
 
-/// Hold the right button, draw a shape, release: the gesture's shortcut is typed.
+/// Hold the right button, draw a shape, release: the gesture's action runs.
 public final class GesturesModule: BrolModule {
     public let id = "Gestures"
     public let title = "Mouse Gestures"
     public let permissions: [ModulePermission] = [.accessibility]
     public var onChange: () -> Void = {}
     public let symbol = "scribble.variable"
-    public let summary = "Hold the right button, draw a shape and release to send a keyboard shortcut."
+    public let summary = "Hold the right button, draw a shape and release to run a shortcut, a media key or a window action."
 
     private let defaults = UserDefaults.standard
     private lazy var cached = GestureStorage.load(from: defaults)
@@ -42,7 +42,7 @@ public final class GesturesModule: BrolModule {
     }
 
     public func menuItems() -> [NSMenuItem] {
-        let count = cached.gestures.filter { $0.isEnabled && $0.shortcut != nil }.count
+        let count = cached.gestures.filter { $0.isEnabled && $0.action != nil }.count
         let status = NSMenuItem(title: count == 1 ? "1 gesture" : "\(count) gestures", action: nil, keyEquivalent: "")
         status.isEnabled = false
         let edit = NSMenuItem(title: "Edit Gestures…", action: #selector(MenuAction.run), keyEquivalent: "")
@@ -63,7 +63,7 @@ public final class GesturesModule: BrolModule {
     }
 
     private static func recognizer(for settings: GestureSettings) -> Recognizer {
-        Recognizer(gestures: settings.gestures.filter { $0.shortcut != nil })
+        Recognizer(gestures: settings.gestures.filter { $0.action != nil })
     }
 
     // MARK: - For the settings pane
@@ -81,7 +81,7 @@ public final class GesturesModule: BrolModule {
 
     /// Decided at the press, while it waits: nothing to draw, or an excluded app or window.
     private func leavesAlone(_ point: GesturePoint) -> Bool {
-        if !cached.gestures.contains(where: { $0.isEnabled && $0.shortcut != nil }) { return true }
+        if !cached.gestures.contains(where: { $0.isEnabled && $0.action != nil }) { return true }
         let exclusions = Exclusions(rules: cached.exclusions)
         guard !exclusions.isEmpty, let pid = WindowLookup.process(at: point) else { return false }
         return exclusions.excludes(appPath: WindowLookup.appPath(of: pid)) { WindowLookup.title(at: point, of: pid) }
@@ -95,10 +95,10 @@ public final class GesturesModule: BrolModule {
         case .cancel: trail.hide()
         case .finish(let points):
             trail.hide()
-            // No match: nothing happens, neither a shortcut nor a context menu.
-            guard let keys = recognizer.match(points)?.gesture.shortcut else { return }
+            // No match: nothing happens, neither an action nor a context menu.
+            guard let action = recognizer.match(points)?.gesture.action else { return }
             // After the tap's callback has returned.
-            Task { ShortcutSender.send(keys) }
+            Task { ActionRunner.run(action) }
         }
     }
 

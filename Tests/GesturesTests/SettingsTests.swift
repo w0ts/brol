@@ -9,7 +9,7 @@ struct SettingsTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         #expect(GestureStorage.load(from: defaults) == GestureSettings())
         let settings = GestureSettings(
-            gestures: [Gesture(name: "a", templates: [stroke([(0, 0), (90, 0)])], shortcut: KeyShortcut(keyCode: 13, modifiers: .command))],
+            gestures: [Gesture(name: "a", templates: [stroke([(0, 0), (90, 0)])], action: .keys(KeyShortcut(keyCode: 13, modifiers: .command)))],
             exclusions: [ExclusionRule(appPath: "/A.app", titleContains: "t")]
         )
         GestureStorage.save(settings, to: defaults)

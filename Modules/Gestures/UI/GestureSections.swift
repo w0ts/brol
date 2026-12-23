@@ -13,10 +13,7 @@ struct GestureRow: View {
             TextField("Name", text: Binding(get: { gesture.name }, set: { change(gesture.renamed($0)) }))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
-            Button(recorder.recording == gesture.id ? "Press keys…" : gesture.shortcut?.label ?? "Record…") {
-                recorder.start(gesture.id) { change(gesture.sending($0)) }
-            }
-            .frame(width: 110)
+            ActionPicker(action: gesture.action, id: gesture.id, recorder: recorder) { change(gesture.doing($0)) }
             Toggle("On", isOn: Binding(get: { gesture.isEnabled }, set: { change(gesture.enabled($0)) }))
                 .labelsHidden()
             Button("Redraw", systemImage: "pencil", action: redraw).labelStyle(.iconOnly)
@@ -36,8 +33,8 @@ struct GestureEditor: View {
 
     @State private var points: [GesturePoint] = []
     @State private var name = ""
-    @State private var shortcut: KeyShortcut?
-    private let recorderID = UUID()
+    @State private var action: GestureAction?
+    @State private var recorderID = UUID()
 
     var body: some View {
         DrawingBox(points: $points)
@@ -47,9 +44,7 @@ struct GestureEditor: View {
         HStack {
             if redrawing == nil {
                 TextField("Name", text: $name).textFieldStyle(.roundedBorder)
-                Button(recorder.recording == recorderID ? "Press keys…" : shortcut?.label ?? "Record Shortcut…") {
-                    recorder.start(recorderID) { shortcut = $0 }
-                }
+                ActionPicker(action: action, id: recorderID, recorder: recorder) { action = $0 }
             } else {
                 Spacer()
                 Button("Cancel", action: finish)
@@ -61,7 +56,7 @@ struct GestureEditor: View {
     private var isDrawn: Bool { Recognizer.vector(points) != nil }
 
     private var isComplete: Bool {
-        isDrawn && (redrawing != nil || (shortcut != nil && !name.trimmingCharacters(in: .whitespaces).isEmpty))
+        isDrawn && (redrawing != nil || (action != nil && !name.trimmingCharacters(in: .whitespaces).isEmpty))
     }
 
     private var similar: String? {
@@ -71,8 +66,8 @@ struct GestureEditor: View {
     private func commit() {
         if let redrawing {
             save(redrawing.drawn(points))
-        } else if let shortcut {
-            save(Gesture(name: name, templates: [points], shortcut: shortcut))
+        } else if let action {
+            save(Gesture(name: name, templates: [points], action: action))
         }
         finish()
     }
@@ -80,7 +75,7 @@ struct GestureEditor: View {
     private func finish() {
         points = []
         name = ""
-        shortcut = nil
+        action = nil
         cancel()
     }
 }

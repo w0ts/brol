@@ -75,9 +75,11 @@ struct GesturesSettingsView: View {
             let found = BTTImport.convert(try BTTStore.rows(copying: store))
             let merged = BTTImport.merge(found.gestures, into: settings.gestures)
             let added = merged.count - settings.gestures.count
+            let corner = merged.dropFirst(settings.gestures.count).contains { $0.name == "up then right" }
             apply(settings.with(gestures: merged))
             let skipped = found.skipped.map { "\nNot imported: \($0)" }.joined()
-            report = "Added \(added) of \(found.gestures.count) shortcut gestures.\(skipped)"
+            let note = corner ? "\nMaximize Window is drawn as up, then right: its old shape is taken." : ""
+            report = "Added \(added) of \(found.gestures.count) gestures.\(note)\(skipped)"
         } catch {
             report = error.localizedDescription
         }

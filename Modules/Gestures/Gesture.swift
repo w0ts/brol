@@ -58,40 +58,67 @@ struct KeyShortcut: Codable, Equatable, Sendable {
     ]
 }
 
-/// A drawn shape and the shortcut it sends.
+/// A drawn shape and what it does.
 struct Gesture: Codable, Equatable, Sendable, Identifiable {
     let id: UUID
     let name: String
     /// One or more sample drawings of the shape; any of them may match.
     let templates: [[GesturePoint]]
-    let shortcut: KeyShortcut?
+    let action: GestureAction?
     let isEnabled: Bool
 
     init(
-        id: UUID = UUID(), name: String, templates: [[GesturePoint]], shortcut: KeyShortcut? = nil,
+        id: UUID = UUID(), name: String, templates: [[GesturePoint]], action: GestureAction? = nil,
         isEnabled: Bool = true
     ) {
         self.id = id
         self.name = name
         self.templates = templates
-        self.shortcut = shortcut
+        self.action = action
         self.isEnabled = isEnabled
     }
 
     func renamed(_ name: String) -> Gesture {
-        Gesture(id: id, name: name, templates: templates, shortcut: shortcut, isEnabled: isEnabled)
+        Gesture(id: id, name: name, templates: templates, action: action, isEnabled: isEnabled)
     }
 
-    func sending(_ shortcut: KeyShortcut) -> Gesture {
-        Gesture(id: id, name: name, templates: templates, shortcut: shortcut, isEnabled: isEnabled)
+    func doing(_ action: GestureAction?) -> Gesture {
+        Gesture(id: id, name: name, templates: templates, action: action, isEnabled: isEnabled)
     }
 
     func drawn(_ points: [GesturePoint]) -> Gesture {
-        Gesture(id: id, name: name, templates: [points], shortcut: shortcut, isEnabled: isEnabled)
+        Gesture(id: id, name: name, templates: [points], action: action, isEnabled: isEnabled)
     }
 
     func enabled(_ isEnabled: Bool) -> Gesture {
-        Gesture(id: id, name: name, templates: templates, shortcut: shortcut, isEnabled: isEnabled)
+        Gesture(id: id, name: name, templates: templates, action: action, isEnabled: isEnabled)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, templates, action, isEnabled
+        /// What was saved when a gesture could only send a shortcut.
+        case shortcut
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let action = try values.decodeIfPresent(GestureAction.self, forKey: .action)
+        let shortcut = try values.decodeIfPresent(KeyShortcut.self, forKey: .shortcut)
+        self.init(
+            id: try values.decode(UUID.self, forKey: .id), name: try values.decode(String.self, forKey: .name),
+            templates: try values.decode([[GesturePoint]].self, forKey: .templates),
+            action: action ?? shortcut.map(GestureAction.keys),
+            isEnabled: try values.decode(Bool.self, forKey: .isEnabled)
+        )
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
+        try values.encode(templates, forKey: .templates)
+        try values.encodeIfPresent(action, forKey: .action)
+        try values.encode(isEnabled, forKey: .isEnabled)
     }
 }
 

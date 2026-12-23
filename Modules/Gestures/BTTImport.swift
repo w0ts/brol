@@ -25,11 +25,20 @@ enum BTTImport {
         59: .control, 62: .control, 63: .function,
     ]
 
-    /// From BetterTouchTool's action reference; only used to say what was not imported.
-    private static let actionNames = [
-        19: "Maximize Window Left", 20: "Maximize Window Right", 21: "Maximize Window", 22: "Mute",
-        23: "Play/Pause", 24: "Volume Up", 25: "Volume Down", 26: "Previous Track", 27: "Next Track",
+    /// BetterTouchTool's action numbers, from its action reference.
+    private static let actions: [Int: GestureAction] = [
+        21: .window(.maximize), 23: .media(.playPause), 26: .media(.previousTrack), 27: .media(.nextTrack),
     ]
+
+    /// Only used to say what was not imported.
+    private static let otherNames = [
+        19: "Maximize Window Left", 20: "Maximize Window Right", 22: "Mute", 24: "Volume Up", 25: "Volume Down",
+    ]
+
+    /// Up, then right: what Maximize is drawn as when its own shape is taken.
+    private static let corner = (0...40).map { step in
+        step <= 20 ? GesturePoint(x: 0, y: Double(20 - step) * 10) : GesturePoint(x: Double(step - 20) * 10, y: 0)
+    }
 
     /// Exactly one key besides the modifiers.
     static func shortcut(from stored: String?) -> KeyShortcut? {
@@ -51,23 +60,35 @@ enum BTTImport {
                 skipped.append("\(row.name): set for one app only")
             } else if row.templates.isEmpty {
                 skipped.append("\(row.name): the drawing cannot be read")
-            } else if let keys = shortcut(from: row.shortcut) {
+            } else if let action = shortcut(from: row.shortcut).map(GestureAction.keys) ?? actions[row.action] {
                 gestures.append(Gesture(
-                    name: row.name, templates: row.templates, shortcut: keys,
+                    name: row.name, templates: row.templates, action: action,
                     isEnabled: row.isEnabled && row.isPresetActive
                 ))
             } else {
-                let action = actionNames[row.action] ?? "its action (\(row.action))"
-                skipped.append("\(row.name): \(action) is not a keyboard shortcut")
+                let other = otherNames[row.action] ?? "its action (\(row.action))"
+                skipped.append("\(row.name): \(other) is not supported")
             }
         }
         return BTTReport(gestures: gestures, skipped: skipped)
     }
 
-    /// Adds what is new; a gesture with the same name and shortcut is already there.
+    /// Adds the gestures whose action nothing does yet, so a second import brings only what is missing.
     static func merge(_ imported: [Gesture], into current: [Gesture]) -> [Gesture] {
-        imported.reduce(current) { list, next in
-            list.contains { $0.name == next.name && $0.shortcut == next.shortcut } ? list : list + [next]
+        let done = current.compactMap(\.action)
+        let missing = imported.filter { next in next.action.map { !done.contains($0) } ?? false }
+        // Maximize is placed last, to be compared with every other shape.
+        let ordered = missing.filter { $0.action != .window(.maximize) } + missing.filter { $0.action == .window(.maximize) }
+        return ordered.reduce(current) { list, next in
+            if list.contains(where: { $0.name == next.name && $0.action == next.action }) { return list }
+            return list + [distinct(next, from: list)]
         }
+    }
+
+    private static func distinct(_ gesture: Gesture, from others: [Gesture]) -> Gesture {
+        guard gesture.action == .window(.maximize) else { return gesture }
+        let recognizer = Recognizer(gestures: others)
+        guard gesture.templates.contains(where: { recognizer.match($0) != nil }) else { return gesture }
+        return gesture.drawn(corner).renamed("up then right")
     }
 }
