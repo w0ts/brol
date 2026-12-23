@@ -7,7 +7,7 @@
 | Teams / mic mute | new | written in the new app | small |
 | Caps Canaveral | w0ts/caps-canaveral | its repo exposes a Swift package, the new app uses it | small |
 | Claude Voice | w0ts/claude-code-voice | same, plus its Control Center toggle | small to medium |
-| My Widgets (Mac) | hdavid/MyWidgets | widget extension and settings window embedded; iOS and watch builds stay in its repo | medium |
+| My Widgets (Mac) | w0ts/MyWidgets | widget extension and settings window embedded; iOS and watch builds stay in its repo | medium |
 | Rectangle | rxhanson/Rectangle (MIT) | fork its code into a module | medium to large |
 | Maccy | p0deje/Maccy (MIT) | fork its code into a module, keep the clipboard history | medium to large |
 | BetterTouchTool parts | new | 3-finger middle click, Cmd+L lock, key remaps, then drawn gestures | large, last |
