@@ -23,6 +23,7 @@ public final class GesturesModule: BrolModule {
 
     public func start() throws {
         guard tap == nil else { return }
+        seedFromBetterTouchTool()
         let tap = RightButtonTap(handlers: .init(
             isNative: { [weak self] point in self?.leavesAlone(point) ?? true },
             trail: { [weak self] effect in self?.show(effect) }
@@ -30,6 +31,20 @@ public final class GesturesModule: BrolModule {
         guard tap.start() else { throw GesturesError.noTap }
         self.tap = tap
         watchForInterruptions()
+    }
+
+    /// The first time, the gestures the user already draws are there without asking. Once anything is
+    /// saved, even an empty list, only the pane's import button reads BetterTouchTool again.
+    private func seedFromBetterTouchTool() {
+        guard defaults.data(forKey: GestureStorage.key) == nil,
+              let store = BTTStore.newestStore(in: BTTStore.folder) else { return }
+        do {
+            let found = BTTImport.convert(try BTTStore.rows(copying: store))
+            guard !found.gestures.isEmpty else { return }
+            save(cached.with(gestures: BTTImport.merge(found.gestures, into: cached.gestures)))
+        } catch {
+            NSLog("Brol Gestures: BetterTouchTool's gestures were not imported: %@", error.localizedDescription)
+        }
     }
 
     public func stop() {

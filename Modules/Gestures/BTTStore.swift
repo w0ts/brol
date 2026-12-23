@@ -60,7 +60,12 @@ enum BTTStore {
         return files
             .filter { $0.lastPathComponent.hasPrefix("btt_data_store.version_") }
             .filter { !$0.lastPathComponent.hasSuffix("-shm") && !$0.lastPathComponent.hasSuffix("-wal") }
-            .max { modified($0) < modified($1) }
+            .max { lastWrite($0) < lastWrite($1) }
+    }
+
+    /// SQLite writes to the log first, so a store in use can have an old main file.
+    private static func lastWrite(_ store: URL) -> Date {
+        max(modified(store), modified(URL(fileURLWithPath: store.path + "-wal")))
     }
 
     private static func modified(_ url: URL) -> Date {
