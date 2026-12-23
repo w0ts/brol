@@ -23,9 +23,9 @@ final class TrackpadListener {
     var count: Int { devices.count }
 
     /// Drops the current devices and listens to the trackpads present now.
-    func attach(onTap: @escaping @Sendable (Tap) -> Void) {
+    func attach(settings: TapSettings, onTap: @escaping @Sendable (Tap) -> Void) {
         detach()
-        FrameRouter.shared.listen(onTap)
+        FrameRouter.shared.listen(onTap, settings: settings)
         guard let list = framework.createList()?.takeRetainedValue() else { return }
         self.list = list
         devices = (0..<CFArrayGetCount(list))

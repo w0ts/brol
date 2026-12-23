@@ -1,7 +1,6 @@
 import AppKit
 import Defaults
 import KeyboardShortcuts
-import Settings
 
 /// Starts and halts the parts of Maccy that act on the system: clipboard watching, hotkey, key monitor, windows.
 /// Only call it after `MaccyData.configure` and `DataPreflight.check`.
@@ -10,6 +9,11 @@ final class MaccyEngine {
     private let localShortcuts: [KeyboardShortcuts.Name] = [.delete, .pin, .togglePreview]
     private var intervalTask: Task<Void, Never>?
     private var shortcutObserver: (any NSObjectProtocol)?
+
+    /// `showSettings` is what Maccy's own "Preferences…" (and ⌘, in the history) does inside Brol.
+    init(showSettings: @escaping () -> Void) {
+        delegate.showSettings = showSettings
+    }
 
     func start() {
         ShortcutMirror.copy(from: MaccyData.preferences, to: .standard)
@@ -50,7 +54,6 @@ final class MaccyEngine {
 
         // Closing re-enables the popup hotkey, so disable it afterwards.
         delegate.panel.close()
-        NSApp.windows.filter { $0.windowController is SettingsWindowController }.forEach { $0.close() }
         KeyboardShortcuts.disable([.popup] + localShortcuts)
         AppState.shared.popup.deinitEventsMonitor()
         if let shortcutObserver { NotificationCenter.default.removeObserver(shortcutObserver) }
@@ -59,10 +62,6 @@ final class MaccyEngine {
 
     func togglePopup() {
         delegate.panel.toggle(height: AppState.shared.popup.height)
-    }
-
-    func openSettings() {
-        AppState.shared.openPreferences()
     }
 
     private func observeShortcutChanges() {

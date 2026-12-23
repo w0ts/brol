@@ -5,23 +5,8 @@ import BrolKit
 @MainActor
 enum LauncherMenu {
     static func items(for session: LauncherSession) -> [NSMenuItem] {
-        let trigger = Preferences.trigger
         let open = ActionItem("Open Launcher") { session.toggleLauncher() }
-        let triggers = Trigger.allCases.map { option in
-            ActionItem(option.title, state: option == trigger) {
-                Preferences.trigger = option
-                session.registerHotKeys()
-            }
-        }
-        let submenu = NSMenu()
-        triggers.forEach(submenu.addItem)
-        let openWith = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
-        openWith.submenu = submenu
-        let fast = ActionItem("Fast Mode: Hold Caps Lock, Type, Let Go", state: Preferences.fastMode) {
-            Preferences.fastMode.toggle()
-        }
-        let forget = ActionItem("Forget Learned Picks (\(session.memory.picks.count))…") { session.forgetPicks() }
-        return [open, openWith] + warnings(for: trigger, session: session) + [fast, forget]
+        return [open] + warnings(for: Preferences.trigger, session: session)
     }
 
     private static func warnings(for trigger: Trigger, session: LauncherSession) -> [NSMenuItem] {

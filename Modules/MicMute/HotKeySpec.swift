@@ -30,6 +30,22 @@ struct HotKeySpec: Equatable, Sendable {
         self.init(keyCode: keyCode, modifiers: modifiers)
     }
 
+    /// A key press as AppKit reports it (`NSEvent.ModifierFlags.rawValue`). nil without ⌘, ⌥ or ⌃:
+    /// Shift alone would swallow ordinary typing.
+    init?(recordedKeyCode: UInt32, cocoaModifiers: UInt) {
+        let bits: [(UInt, UInt32)] = [
+            (1 << 20, Self.command), (1 << 19, Self.option), (1 << 18, Self.control), (1 << 17, Self.shift),
+        ]
+        let modifiers = bits.filter { cocoaModifiers & $0.0 != 0 }.reduce(0) { $0 | $1.1 }
+        guard recordedKeyCode < 128, modifiers & (Self.command | Self.option | Self.control) != 0 else { return nil }
+        self.init(keyCode: recordedKeyCode, modifiers: modifiers)
+    }
+
+    /// The form `init(stored:)` reads.
+    var stored: [String: Int] {
+        ["keyCode": Int(keyCode), "modifiers": Int(modifiers)]
+    }
+
     var label: String {
         let symbols = [(Self.control, "⌃"), (Self.option, "⌥"), (Self.shift, "⇧"), (Self.command, "⌘")]
         return symbols.filter { modifiers & $0.0 != 0 }.map(\.1).joined() + keyName
@@ -40,7 +56,10 @@ struct HotKeySpec: Equatable, Sendable {
         let names: [UInt32: String] = [
             0: "A", 11: "B", 8: "C", 2: "D", 14: "E", 3: "F", 5: "G", 4: "H", 34: "I", 38: "J", 40: "K",
             37: "L", 46: "M", 45: "N", 31: "O", 35: "P", 12: "Q", 15: "R", 1: "S", 17: "T", 32: "U",
-            9: "V", 13: "W", 7: "X", 16: "Y", 6: "Z", 10: "§", 50: "`", 49: "Space"
+            9: "V", 13: "W", 7: "X", 16: "Y", 6: "Z", 10: "§", 50: "`", 49: "Space",
+            29: "0", 18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9",
+            122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
+            101: "F9", 109: "F10", 103: "F11", 111: "F12"
         ]
         return names[keyCode] ?? "key \(keyCode)"
     }

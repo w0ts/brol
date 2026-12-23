@@ -10,6 +10,9 @@ public final class ClipboardModule: BrolModule {
     public let permissions: [ModulePermission] = [.accessibility]
     public let pausesForStandaloneApps = true
     public var onChange: () -> Void = {}
+    public let symbol = "doc.on.clipboard"
+    public let summary = "Maccy: the clipboard history."
+    private var openSettings: () -> Void = {}
 
     private enum StartFailure: LocalizedError {
         case maccyRunning
@@ -61,8 +64,20 @@ public final class ClipboardModule: BrolModule {
         return [
             item("Show Clipboard History", #selector(showHistory)),
             ignore,
-            item("Clipboard Settings…", #selector(showSettings)),
         ]
+    }
+
+    public func connectSettings(open: @escaping @MainActor () -> Void) {
+        openSettings = open
+    }
+
+    /// Maccy's settings read its history and preferences, which are only set up once the engine runs.
+    public func canEditSettings(whileRunning running: Bool) -> Bool {
+        running && !isPaused
+    }
+
+    public func makeSettingsViewController() -> NSViewController? {
+        engine.map { _ in SettingsControllers.tabs(MaccySettingsPanes.all()) }
     }
 
     private var isStandaloneRunning: Bool {
@@ -80,7 +95,7 @@ public final class ClipboardModule: BrolModule {
         try FileManager.default.createDirectory(
             at: location.store.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        let engine = engine ?? MaccyEngine()
+        let engine = engine ?? MaccyEngine { [weak self] in self?.openSettings() }
         self.engine = engine
         engine.start()
     }
@@ -117,10 +132,6 @@ public final class ClipboardModule: BrolModule {
     @objc private func showHistory() {
         // After the menu has closed, or it would take the focus back.
         DispatchQueue.main.async { [weak self] in self?.engine?.togglePopup() }
-    }
-
-    @objc private func showSettings() {
-        engine?.openSettings()
     }
 
     @objc private func toggleIgnoring() {

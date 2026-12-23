@@ -8,6 +8,8 @@ public final class MiddleClickModule: BrolModule {
     public let title = "Middle Click"
     public let permissions: [ModulePermission] = [.accessibility]
     public var onChange: () -> Void = {}
+    public let symbol = "computermouse"
+    public let summary = "A three-finger trackpad tap sends a middle click at the pointer."
 
     /// Time for macOS to finish bringing a trackpad up after it appears or the Mac wakes.
     private static let settleDelay = Duration.seconds(2)
@@ -54,8 +56,28 @@ public final class MiddleClickModule: BrolModule {
         return items
     }
 
+    public func canEditSettings(whileRunning running: Bool) -> Bool { true }
+
+    public func makeSettingsViewController() -> NSViewController? {
+        SettingsControllers.hosting(MiddleClickSettingsView(module: self))
+    }
+
+    // MARK: - For the settings pane
+
+    var tapSettings: TapSettings {
+        TapPreferences.load(from: .standard)
+    }
+
+    /// Saved, and used from the next touch on.
+    func setTapSettings(_ settings: TapSettings) {
+        TapPreferences.save(settings, to: .standard)
+        if listener != nil { attach() }
+    }
+
+    var conflicts: [String] { systemGestures().conflicts }
+
     private func attach() {
-        listener?.attach { [weak self] tap in
+        listener?.attach(settings: tapSettings) { [weak self] tap in
             Task { @MainActor in self?.click(for: tap) }
         }
         onChange()

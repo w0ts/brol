@@ -12,7 +12,7 @@ import Windows
 /// The shell: one menu bar icon, one menu, one section per running module.
 @main
 @MainActor
-final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, PreferencesHost {
     private let registry = ModuleRegistry(modules: [
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
@@ -21,6 +21,12 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
     private var appLaunches: NSKeyValueObservation?
+    /// Modules being switched on, maybe with a question open; another switch for them is ignored meanwhile.
+    private var switching: Set<String> = []
+    private lazy var preferences = PreferencesWindow(host: self)
+
+    var modules: [any BrolModule] { registry.modules }
+    var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
 
     static func main() {
         let app = NSApplication.shared
@@ -38,7 +44,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
         EditMenu.ensureInstalled()
         for module in registry.modules {
-            module.onChange = { [weak self] in self?.refreshIcon() }
+            module.onChange = { [weak self] in self?.moduleChanged() }
+            module.connectSettings { [weak self] in self?.preferences.show(.module(module.id)) }
         }
         Task {
             await startEnabledModules()
@@ -69,6 +76,30 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem?.button?.image = fromModule ?? plain
     }
 
+    private func moduleChanged() {
+        refreshIcon()
+        preferences.refresh()
+    }
+
+    func snapshot(of module: any BrolModule) -> ModuleSnapshot {
+        let running = registry.isRunning(module)
+        return ModuleSnapshot(
+            id: module.id, title: module.title, symbol: module.symbol, summary: module.summary,
+            permissions: module.permissions, isEnabled: registry.isEnabled(module), isRunning: running,
+            isPending: switching.contains(module.id), failure: registry.failures[module.id],
+            canEdit: module.canEditSettings(whileRunning: running)
+        )
+    }
+
+    func setModule(_ id: String, enabled: Bool) {
+        guard let module = registry.modules.first(where: { $0.id == id }), !switching.contains(id) else { return }
+        guard enabled else {
+            registry.setEnabled(module, false)
+            return moduleChanged()
+        }
+        Task { await switchOn(module) }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         for module in registry.modules where registry.isRunning(module) {
@@ -78,10 +109,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             items.forEach(menu.addItem)
         }
         menu.addItem(.separator())
+        menu.addItem(item("Preferences…", #selector(showPreferences), key: ","))
         menu.addItem(modulesItem())
-        let login = item("Open at Login", #selector(toggleLoginItem))
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
         menu.addItem(item("Quit Brol", #selector(quit), key: "q"))
     }
 
@@ -108,12 +137,13 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleModule(_ sender: NSMenuItem) {
-        guard let module = registry.modules.first(where: { $0.id == sender.representedObject as? String }) else { return }
-        guard !registry.isEnabled(module) else {
-            registry.setEnabled(module, false)
-            return refreshIcon()
-        }
-        Task { await switchOn(module) }
+        guard let id = sender.representedObject as? String,
+              let module = registry.modules.first(where: { $0.id == id }) else { return }
+        setModule(id, enabled: !registry.isEnabled(module))
+    }
+
+    @objc private func showPreferences() {
+        preferences.show()
     }
 
     /// The old apps come back through their login items, so this is asked at every launch too.
@@ -125,9 +155,12 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Switches the module on, or off when the user keeps its standalone app.
     private func switchOn(_ module: any BrolModule) async {
+        guard switching.insert(module.id).inserted else { return }
+        preferences.refresh()
         let cleared = await clearStandaloneApps(for: module)
+        switching.remove(module.id)
         registry.setEnabled(module, cleared)
-        refreshIcon()
+        moduleChanged()
     }
 
     /// Not the workspace's launch notification: it is not posted for menu bar apps.
@@ -173,7 +206,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    @objc private func toggleLoginItem() {
+    func toggleOpenAtLogin() {
         let service = SMAppService.mainApp
         do {
             if service.status == .enabled { try service.unregister() } else { try service.register() }

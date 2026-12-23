@@ -7,6 +7,8 @@ import SwiftUI
 class AppDelegate {
     nonisolated static let isTesting = false
 
+    var showSettings: () -> Void = {}
+
     /// Created once and kept: an NSPanel released after `close()` is over-released.
     private(set) lazy var panel = FloatingPanel(
         contentRect: NSRect(origin: .zero, size: Defaults[.windowSize]),

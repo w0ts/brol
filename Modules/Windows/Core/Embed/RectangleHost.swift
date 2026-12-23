@@ -19,6 +19,11 @@ public enum RectangleHost {
     @MainActor static let appDelegate = AppDelegate()
     @MainActor private static var startedMenu: NSMenu?
 
+    /// Rectangle's four settings tabs, for the host's own window. Only while started.
+    @MainActor public static func settingsPanes() -> [(title: String, controller: NSViewController)] {
+        SettingsTabViewController.Tab.allCases.map { ($0.label, $0.makeViewController()) }
+    }
+
     /// Needs Accessibility. Returns Rectangle's menu: window actions, ignore, settings, logging.
     @MainActor public static func start() -> NSMenu {
         isSuspended = false
@@ -29,6 +34,8 @@ public enum RectangleHost {
         }
         let menu = NSMenu(title: "Rectangle")
         appDelegate.startEmbedded(menu: menu)
+        // The settings are in the host's window, not one of Rectangle's own.
+        menu.items.filter { $0.action == #selector(AppDelegate.openPreferences(_:)) }.forEach { $0.isHidden = true }
         startedMenu = menu
         return menu
     }

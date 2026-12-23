@@ -8,6 +8,7 @@ final class FrameRouter: Sendable {
 
     private struct State {
         var onTap: (@Sendable (Tap) -> Void)?
+        var settings = TapSettings()
         var recognizers: [UInt: TapRecognizer] = [:]
         var reportedBadFrame = false
     }
@@ -16,8 +17,8 @@ final class FrameRouter: Sendable {
     private let log = Logger(subsystem: "io.github.w0ts.brol", category: "MiddleClick")
 
     /// Passing nil ignores all further frames. Either way, half-seen touches are forgotten.
-    func listen(_ onTap: (@Sendable (Tap) -> Void)?) {
-        state.withLock { $0 = State(onTap: onTap) }
+    func listen(_ onTap: (@Sendable (Tap) -> Void)?, settings: TapSettings = TapSettings()) {
+        state.withLock { $0 = State(onTap: onTap, settings: settings) }
     }
 
     func receive(device: UInt, fingers: [Finger]?, at time: Double) {
@@ -29,7 +30,7 @@ final class FrameRouter: Sendable {
                 state.recognizers[device] = nil
                 return (nil, nil, first)
             }
-            let step = (state.recognizers[device] ?? TapRecognizer()).feeding(fingers, at: time)
+            let step = (state.recognizers[device] ?? TapRecognizer(settings: state.settings)).feeding(fingers, at: time)
             state.recognizers[device] = step.recognizer
             return (step.tap, state.onTap, false)
         }

@@ -11,23 +11,13 @@ enum VoiceMenu {
         session.acknowledgeMissed()
         let muted = MuteState.isMuted
         let toggle = ActionItem(muted ? "Unmute" : "Mute") { session.toggleMute() }
-        let calls = ActionItem("Mute during calls", state: session.mutesDuringCalls) { session.toggleCallMute() }
-        calls.toolTip = "Silent while a call app uses the mic. List: \(CallDetector.appsURL.path)"
-
         let volume = NSMenuItem()
         volume.view = VolumeMenuItemView(
             percent: VoiceVolume.percent,
             onChange: { session.setVolume($0) },
             onRelease: { session.preview.play(percent: $0) })
 
-        let replies = ActionItem("Voice replies", state: ReplySettings.isEnabled) { session.toggleReplies() }
-        replies.toolTip = "After a spoken question, Claude asks \"Reply?\" and takes your dictated answer."
-        let readback = ActionItem("Read back before sending", state: ReplySettings.readsBack) { session.toggleReadback() }
-        readback.indentationLevel = 1
-        if !ReplySettings.isEnabled { readback.action = nil }
-
-        return [ActionItem.note(status.title), toggle, calls] + missedItems(session.recentlyMissed)
-            + [volume, replies, readback]
+        return [ActionItem.note(status.title), toggle] + missedItems(session.recentlyMissed) + [volume]
     }
 
     /// The sentences not spoken while muted, newest first, with their time.

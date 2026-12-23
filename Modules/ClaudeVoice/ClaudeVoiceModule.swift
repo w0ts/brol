@@ -9,6 +9,9 @@ public final class ClaudeVoiceModule: BrolModule {
     public let title = "Claude Voice"
     public let standaloneApps = [StandaloneApp(bundleID: "io.github.hdavid.claude-code-voice", name: "Claude Voice")]
     public var onChange: () -> Void = {}
+    public let symbol = "speaker.wave.2.bubble"
+    public let summary = "Claude's spoken alerts: mute, volume and voice replies."
+    public let permissions: [ModulePermission] = [.microphone, .speechRecognition]
 
     static let standaloneID = "io.github.hdavid.claude-code-voice"
 
@@ -31,6 +34,10 @@ public final class ClaudeVoiceModule: BrolModule {
 
     public var statusImage: NSImage? {
         session?.status.icon.map(VoiceIcon.image)
+    }
+
+    public func makeSettingsViewController() -> NSViewController? {
+        session.map { SettingsControllers.hosting(VoiceSettingsView(session: $0)) }
     }
 
     public func menuItems() -> [NSMenuItem] {

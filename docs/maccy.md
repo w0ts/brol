@@ -57,3 +57,8 @@ Patches, on the `brol` branch of the submodule:
 4. `swift test && ./build.sh`, then commit the new submodule revision.
 
 Tests never read the real files: `MaccyData` has no default location, and they configure a temporary one.
+
+## Settings
+
+Maccy's five settings panes are shown as tabs in Brol's Preferences window (`MaccySettingsPanes.swift`); on the
+submodule's `brol` branch, `AppState.openPreferences` hands over to the host instead of opening Maccy's own window.

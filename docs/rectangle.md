@@ -54,3 +54,9 @@ the module is off), `RectangleStatusItem`, `LaunchOnLogin`, `AppSettingsView`, `
    files against `rectangleResources` there and `project.yml`.
 5. `swift test`, `./build.sh`, then try it in the app.
 6. Commit the new submodule pointer.
+
+## Settings
+
+Rectangle's four settings view controllers are shown as tabs in Brol's Preferences window
+(`RectangleHost.settingsPanes()`), and its menu's "Settings…" item is hidden. On the submodule's `brol` branch the
+Shortcuts tab does not resize the window it is in.

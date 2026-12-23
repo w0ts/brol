@@ -3,21 +3,23 @@ import BrolKit
 import SwiftUI
 import WidgetKit
 
-/// The running widgets module: the usage refresh timer and the settings window.
+/// The running widgets module: the usage refresh timer and the settings.
 @MainActor
 final class WidgetsSession {
     private let model = UsageAppModel()
-    private var window: NSWindow?
-
     func stop() {
         model.stop()
-        window?.close()
-        window = nil
+    }
+
+    /// My Widgets' own settings window content, shown as the module's pane.
+    func makeSettingsViewController() -> NSViewController {
+        SettingsControllers.hosting(
+            ScrollView { SettingsRoot(model: model).frame(maxWidth: .infinity) }
+        )
     }
 
     func menuItems() -> [NSMenuItem] {
         [usageItem(),
-         ActionItem("Widget Settings…") { [weak self] in self?.showSettings() },
          ActionItem("Reload All Widgets") { WidgetCenter.shared.reloadAllTimelines() }]
     }
 
@@ -34,23 +36,6 @@ final class WidgetsSession {
         submenu.addItem(content)
         item.submenu = submenu
         return item
-    }
-
-    private func showSettings() {
-        EditMenu.ensureInstalled()
-        let window = self.window ?? makeWindow()
-        self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsRoot(model: model)))
-        window.title = "My Widgets"
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
     }
 }
 

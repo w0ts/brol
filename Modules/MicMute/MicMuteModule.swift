@@ -13,6 +13,8 @@ public final class MicMuteModule: NSObject, BrolModule {
     public let standaloneApps = [StandaloneApp(bundleID: "com.muteem.ge", name: "Muteem")]
     public var onChange: () -> Void = {}
     public private(set) var statusImage: NSImage?
+    public let symbol = "mic.slash"
+    public let summary = "Global shortcuts that mute the Mac's microphone, in every call app."
 
     private static let log = Logger(subsystem: "io.github.w0ts.brol", category: "micmute")
 
@@ -25,10 +27,7 @@ public final class MicMuteModule: NSObject, BrolModule {
         let report: (String) -> Void = { Self.log.error("\($0, privacy: .public)") }
         let system = CoreAudioInputSystem()
         let store = DefaultsMicStateStore(defaults: defaults, report: report)
-        try hotKeys.register([
-            (toggleShortcut, { @MainActor [weak self] pressed in if pressed { self?.toggle() } }),
-            (talkShortcut, { @MainActor [weak self] pressed in self?.pushToTalk(held: pressed) })
-        ])
+        try registerShortcuts()
         controller = MicController(system: system, store: store, report: report)
         watcher = InputWatcher(system: system, report: report) { [weak self] in self?.devicesChanged() }
         controller?.start()
@@ -54,6 +53,75 @@ public final class MicMuteModule: NSObject, BrolModule {
         toggleItem.target = self
         let notes = [note(for: status), unmutableNote(status), "Hold \(talkShortcut.label) to talk", callNote()]
         return [toggleItem] + notes.compactMap { $0 }.map(Self.label)
+    }
+
+    public func canEditSettings(whileRunning running: Bool) -> Bool { true }
+
+    public func makeSettingsViewController() -> NSViewController? {
+        SettingsControllers.hosting(MicMuteSettingsView(module: self))
+    }
+
+    // MARK: - For the settings pane
+
+    func shortcut(for action: MicShortcut) -> HotKeySpec {
+        guard let stored = defaults.dictionary(forKey: action.defaultsKey) else { return action.fallback }
+        guard let spec = HotKeySpec(stored: stored) else {
+            Self.log.error("unusable shortcut in \(action.defaultsKey, privacy: .public), using the default")
+            return action.fallback
+        }
+        return spec
+    }
+
+    /// nil goes back to the default. When macOS refuses the shortcut, the old one stays.
+    func setShortcut(_ spec: HotKeySpec?, for action: MicShortcut) throws {
+        let previous = defaults.dictionary(forKey: action.defaultsKey)
+        defaults.set(spec?.stored, forKey: action.defaultsKey)
+        guard controller != nil else { return }
+        do {
+            try registerShortcuts()
+        } catch {
+            defaults.set(previous, forKey: action.defaultsKey)
+            try registerShortcuts()
+            throw error
+        }
+        onChange()
+    }
+
+    /// While a shortcut is being recorded, the current ones must not swallow the keys.
+    func suspendShortcuts() {
+        hotKeys.unregister()
+    }
+
+    func resumeShortcuts() {
+        guard controller != nil else { return }
+        do {
+            try registerShortcuts()
+        } catch {
+            Self.log.error("\(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// nil while the module is off.
+    var statusText: String? {
+        controller.map { controller in
+            switch controller.status {
+            case .live: "The microphone is live"
+            case .muted: "Muted"
+            case .talking: "Push-to-talk: live"
+            case .partlyMuted(let names): "Muted, but still live: \(names.joined(separator: ", "))"
+            case .mutedElsewhere: "Muted outside Brol"
+            }
+        }
+    }
+
+    /// The call apps recording right now.
+    func appsUsingTheMic() -> [String] {
+        do {
+            return CallApps.names(capturing: try CapturingProcesses.bundleIDs())
+        } catch {
+            Self.log.error("cannot list recording apps: \(error.localizedDescription, privacy: .public)")
+            return []
+        }
     }
 
     // MARK: - Actions
@@ -83,21 +151,15 @@ public final class MicMuteModule: NSObject, BrolModule {
 
     // MARK: - Menu and settings
 
-    private var toggleShortcut: HotKeySpec {
-        shortcut("micmute.toggle", fallback: .defaultToggle)
-    }
+    private var toggleShortcut: HotKeySpec { shortcut(for: .toggle) }
 
-    private var talkShortcut: HotKeySpec {
-        shortcut("micmute.pushToTalk", fallback: .defaultPushToTalk)
-    }
+    private var talkShortcut: HotKeySpec { shortcut(for: .pushToTalk) }
 
-    private func shortcut(_ key: String, fallback: HotKeySpec) -> HotKeySpec {
-        guard let stored = defaults.dictionary(forKey: key) else { return fallback }
-        guard let spec = HotKeySpec(stored: stored) else {
-            Self.log.error("unusable shortcut in \(key, privacy: .public), using \(fallback.label, privacy: .public)")
-            return fallback
-        }
-        return spec
+    private func registerShortcuts() throws {
+        try hotKeys.register([
+            (toggleShortcut, { @MainActor [weak self] pressed in if pressed { self?.toggle() } }),
+            (talkShortcut, { @MainActor [weak self] pressed in self?.pushToTalk(held: pressed) })
+        ])
     }
 
     private func note(for status: MicStatus) -> String? {
@@ -115,13 +177,8 @@ public final class MicMuteModule: NSObject, BrolModule {
     }
 
     private func callNote() -> String? {
-        do {
-            let apps = CallApps.names(capturing: try CapturingProcesses.bundleIDs())
-            return apps.isEmpty ? nil : "Using the mic: \(apps.joined(separator: ", "))"
-        } catch {
-            Self.log.error("cannot list recording apps: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
+        let apps = appsUsingTheMic()
+        return apps.isEmpty ? nil : "Using the mic: \(apps.joined(separator: ", "))"
     }
 
     private static func label(_ text: String) -> NSMenuItem {

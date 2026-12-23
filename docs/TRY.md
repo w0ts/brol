@@ -11,7 +11,7 @@ Nothing here has been run yet: tests and builds only.
 
 ## Start
 
-4. Open Brol, then switch modules on one at a time under **Modules**. If the old app is running,
+4. Open Brol, then switch modules on one at a time under **Modules** (or in **Preferences…**). If the old app is running,
    Brol asks and quits it.
 5. Grant what macOS asks for: Accessibility; access to Maccy's data; microphone and speech recognition
    (Claude Voice replies).
@@ -28,8 +28,16 @@ Nothing here has been run yet: tests and builds only.
 | Clipboard | Your history is there; paste an old item; copy from the password manager: it must not be kept. |
 | Middle Click | Three-finger tap on a link opens one new tab; a three-finger swipe does not click. |
 
+## Preferences
+
+Menu → **Preferences…** (⌘,). Check: the window comes to the front; ⌘C/⌘V work in a text field (Widgets,
+Clipboard ignore list); each pane fits (Windows has four tabs, Clipboard five); switching a module off and on
+in its pane; recording a Mic Mute shortcut (Esc cancels), and that the new one works and survives a restart;
+⌘, in the clipboard popup opens the Clipboard pane; Open at Login is now under General.
+
 With Windows on, check Ctrl+M, Caps Lock and the clipboard key still work.
 
 ## Going back
 
-Switch the module off and open the old app. Both use the same settings.
+Switch the module off and open the old app. Both use the same settings (Mic Mute and Middle Click keep theirs
+in Brol: they have no old app to share with).

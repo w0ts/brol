@@ -8,6 +8,8 @@ public final class WidgetsModule: BrolModule {
     public let title = "Widgets"
     public let standaloneApps = [StandaloneApp(bundleID: "com.motscousus.MyWidgets", name: "My Widgets")]
     public var onChange: () -> Void = {}
+    public let symbol = "square.grid.2x2"
+    public let summary = "My Widgets: wind, tides, webcams and Claude usage."
 
     static let standaloneID = "com.motscousus.MyWidgets"
 
@@ -26,6 +28,10 @@ public final class WidgetsModule: BrolModule {
     public func stop() {
         session?.stop()
         session = nil
+    }
+
+    public func makeSettingsViewController() -> NSViewController? {
+        session?.makeSettingsViewController()
     }
 
     public func menuItems() -> [NSMenuItem] {

@@ -90,6 +90,15 @@ final class LauncherSession {
         saveMemory()
     }
 
+    func forgetPick(typed: String) {
+        memory = memory.removingPick(typed: typed)
+        saveMemory()
+    }
+
+    var learnedPicks: [LearnedPick] {
+        LearnedPick.list(memory, apps: apps)
+    }
+
     func registerHotKeys() {
         refusedKeys = hotKeys.set(Preferences.trigger.hotKeys)
     }

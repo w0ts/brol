@@ -8,6 +8,8 @@ public final class LauncherModule: BrolModule {
     public let title = "Launcher"
     public let standaloneApps = [StandaloneApp(bundleID: "io.github.w0ts.caps-canaveral", name: "Caps Canaveral")]
     public var onChange: () -> Void = {}
+    public let symbol = "paperplane"
+    public let summary = "Caps Canaveral: type a few letters, open the app."
 
     static let standaloneID = "io.github.w0ts.caps-canaveral"
 
@@ -29,6 +31,10 @@ public final class LauncherModule: BrolModule {
 
     public func menuItems() -> [NSMenuItem] {
         session.map(LauncherMenu.items) ?? []
+    }
+
+    public func makeSettingsViewController() -> NSViewController? {
+        session.map { SettingsControllers.hosting(LauncherSettingsView(session: $0)) }
     }
 
     private static var standaloneIsRunning: Bool {

@@ -5,7 +5,7 @@ struct Finger: Equatable, Sendable {
     let y: Double
 }
 
-struct TapSettings: Sendable {
+struct TapSettings: Equatable, Sendable {
     var fingers = 3
     /// From the first finger down to the last one up.
     var maxDuration = 0.3
