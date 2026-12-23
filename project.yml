@@ -32,6 +32,9 @@ targets:
         buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
       - path: Vendor/MyWidgets/data/tidebrest.json
         buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
+      # The tide data are not MIT: their notice goes along.
+      - path: Vendor/MyWidgets/data/TIDE-DATA-NOTICE.txt
+        buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
       # Rectangle looks its images, strings and storyboards up in the main bundle.
       - path: Vendor/Rectangle/Rectangle/Assets.xcassets
       - path: build/generated/Localizable.xcstrings   # Rectangle and Maccy combined (scripts/merge-strings.py)
@@ -138,6 +141,9 @@ targets:
       - path: Vendor/MyWidgets/data/tideports.json
         buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
       - path: Vendor/MyWidgets/data/tidebrest.json
+        buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
+      # The tide data are not MIT: their notice goes along.
+      - path: Vendor/MyWidgets/data/TIDE-DATA-NOTICE.txt
         buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
     info:
       path: build/generated/BrolWidgets-Info.plist

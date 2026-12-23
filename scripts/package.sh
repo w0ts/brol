@@ -53,6 +53,7 @@ licences="$work/$NAME/Licences"
 mkdir -p "$licences"
 cp LICENSE "$licences/Brol.txt"
 cp Modules/Logitech/Logitech-NOTICE.txt "$licences/OpenLogi.txt"
+cp Vendor/MyWidgets/data/TIDE-DATA-NOTICE.txt "$licences/Tide data.txt"
 for dir in Vendor/* build/SourcePackages/checkouts/*; do
   for file in "$dir"/LICENSE* "$dir"/license* "$dir"/NOTICE*; do
     [ -f "$file" ] || continue
@@ -64,7 +65,8 @@ ditto "$APP" "$work/$NAME/Brol.app"
 
 rm -rf dist
 mkdir dist
-ditto -c -k "$work/$NAME" "dist/$NAME.zip"
+# No extended attributes: plain unzip would leave them in the app as ._ files, which breaks its signature.
+ditto -c -k --norsrc --noextattr --noqtn --noacl "$work/$NAME" "dist/$NAME.zip"
 packaging/dmg/make-dmg.sh "$work/$NAME" "dist/$NAME.dmg"
 Vendor/caps-canaveral/packaging/macos/sign.sh "dist/$NAME.dmg"
 (cd dist && for file in "$NAME.dmg" "$NAME.zip"; do shasum -a 256 "$file" > "$file.sha256"; done)

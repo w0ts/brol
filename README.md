@@ -64,4 +64,6 @@ Brol's own code is [MIT](LICENSE). Code from other projects keeps its own licenc
 - Rectangle, MIT: [Rectangle-LICENSE.txt](Modules/Windows/Rectangle-LICENSE.txt)
 - Maccy, MIT: [Maccy-LICENSE.txt](Modules/Clipboard/Maccy-LICENSE.txt)
 - OpenLogi, MIT: [Logitech-NOTICE.txt](Modules/Logitech/Logitech-NOTICE.txt)
+- Tide data (XTide / OpenCPN), **non-commercial use only**, not MIT:
+  [TIDE-DATA-NOTICE.txt](https://github.com/w0ts/MyWidgets/blob/main/data/TIDE-DATA-NOTICE.txt)
 - MASShortcut (used by Rectangle), BSD 2-clause: `LICENSE` in the `Vendor/MASShortcut` submodule
