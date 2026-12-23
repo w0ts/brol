@@ -3,6 +3,7 @@ import BrolKit
 import ClaudeVoice
 import Clipboard
 import Launcher
+import Logitech
 import MicMute
 import MiddleClick
 import ServiceManagement
@@ -16,6 +17,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     private let registry = ModuleRegistry(modules: [
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
+        LogitechModule(),
     ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private var statusItem: NSStatusItem?

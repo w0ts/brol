@@ -3,13 +3,13 @@ import Foundation
 import PackageDescription
 
 /// Modules that are one plain target each, in `Modules/<Name>/`. Windows and Clipboard are declared below.
-let modules = ["MicMute", "Launcher", "ClaudeVoice", "Widgets", "MiddleClick"]
+let modules = ["MicMute", "Launcher", "ClaudeVoice", "Widgets", "MiddleClick", "Logitech"]
 
 /// What a module needs besides BrolKit: the logic it takes from a submodule in Vendor/.
 let extraDependencies: [String: [Target.Dependency]] = ["Launcher": ["CapsCanaveralCore"]]
 
 /// Folders of a module that belong to an app extension or a helper, built by the Xcode project instead.
-let excludedSources: [String: [String]] = ["ClaudeVoice": ["Marker"]]
+let excludedSources: [String: [String]] = ["ClaudeVoice": ["Marker"], "Logitech": ["Logitech-NOTICE.txt"]]
 
 /// Modules built from sources written for Swift 5 mode.
 let swift5Modules: Set<String> = ["ClaudeVoice", "Widgets"]
@@ -89,7 +89,7 @@ let clipboardTargets: [Target] = [
 /// Rectangle's pinned MASShortcut, with a patch so that it leaves other modules' hot keys alone.
 let masShortcut = Package.Dependency.package(path: "Vendor/MASShortcut")
 
-let testedModules = ["MicMute", "MiddleClick", "ClaudeVoice", "Widgets"]
+let testedModules = ["MicMute", "MiddleClick", "ClaudeVoice", "Widgets", "Logitech"]
 
 let package = Package(
     name: "BrolKit",

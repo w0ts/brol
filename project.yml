@@ -46,6 +46,8 @@ targets:
         buildPhase: resources
       - path: Modules/Windows/Rectangle-LICENSE.txt
         buildPhase: resources
+      - path: Modules/Logitech/Logitech-NOTICE.txt
+        buildPhase: resources
     dependencies:
       - package: BrolKit
         product: BrolModules
