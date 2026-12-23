@@ -107,13 +107,30 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        for module in registry.modules where registry.isRunning(module) {
-            let items = module.menuItems()
-            guard !items.isEmpty else { continue }
-            menu.addItem(NSMenuItem.sectionHeader(title: module.title))
-            items.forEach(menu.addItem)
+        let tabbed = registry.modules.filter { registry.isRunning($0) && !$0.menuItems().isEmpty }
+        let remembered = UserDefaults.standard.string(forKey: MenuTabs.key)
+        if let selected = MenuTabs.selected(among: tabbed.map(\.id), remembered: remembered) {
+            let tabs = NSMenuItem()
+            tabs.view = ModuleTabsView(modules: tabbed, selected: selected) { [weak self, weak menu] id in
+                UserDefaults.standard.set(id, forKey: MenuTabs.key)
+                if let menu { self?.showSection(id, in: menu) }
+            }
+            menu.addItem(tabs)
+            showSection(selected, in: menu)
+        } else {
+            showSection(nil, in: menu)
         }
-        menu.addItem(.separator())
+    }
+
+    /// Replaces everything under the tabs, so that the open menu follows the picked tab.
+    private func showSection(_ id: String?, in menu: NSMenu) {
+        let tabCount = menu.items.first?.view is ModuleTabsView ? 1 : 0
+        while menu.numberOfItems > tabCount { menu.removeItem(at: tabCount) }
+        if let module = registry.modules.first(where: { $0.id == id }) {
+            menu.addItem(NSMenuItem.sectionHeader(title: module.title))
+            module.menuItems().forEach(menu.addItem)
+            menu.addItem(.separator())
+        }
         menu.addItem(item("Preferences…", #selector(showPreferences), key: ","))
         menu.addItem(modulesItem())
         menu.addItem(item("Quit Brol", #selector(quit), key: "q"))
