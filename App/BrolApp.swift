@@ -76,7 +76,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
 
     private func refreshIcon() {
         let fromModule = registry.modules.filter(registry.isRunning).compactMap(\.statusImage).first
-        let plain = NSImage(systemSymbolName: "shippingbox", accessibilityDescription: "Brol")
+        let plain = NSImage(named: "BrolMenu")
+        plain?.accessibilityDescription = "Brol"
         statusItem?.button?.image = fromModule ?? plain
     }
 
