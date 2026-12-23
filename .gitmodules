@@ -13,3 +13,6 @@
 [submodule "Vendor/Maccy"]
 	path = Vendor/Maccy
 	url = git@github.com:w0ts/Maccy.git
+[submodule "Vendor/MASShortcut"]
+	path = Vendor/MASShortcut
+	url = git@github.com:w0ts/MASShortcut.git

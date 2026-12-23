@@ -8,6 +8,7 @@ public final class ClipboardModule: BrolModule {
     public let title = "Clipboard"
     public let standaloneApps = [StandaloneApp(bundleID: "org.p0deje.Maccy", name: "Maccy")]
     public let permissions: [ModulePermission] = [.accessibility]
+    public let pausesForStandaloneApps = true
     public var onChange: () -> Void = {}
 
     private enum StartFailure: LocalizedError {
@@ -20,6 +21,7 @@ public final class ClipboardModule: BrolModule {
     private var runningApps: NSKeyValueObservation?
     /// True while the standalone app is running: two watchers must not write one store.
     private var isPaused = false
+    private var resumeFailure: String?
     private var quitObserver: (any NSObjectProtocol)?
 
     public init() {
@@ -45,11 +47,13 @@ public final class ClipboardModule: BrolModule {
         runningApps = nil
         engine?.halt()
         isPaused = false
+        resumeFailure = nil
     }
 
     public func menuItems() -> [NSMenuItem] {
         if isPaused {
-            return [NSMenuItem(title: "Paused while Maccy is running", action: nil, keyEquivalent: "")]
+            let title = resumeFailure.map { "⚠︎ Could not resume: \($0)" } ?? "Paused while Maccy is running"
+            return [NSMenuItem(title: title, action: nil, keyEquivalent: "")]
         }
         guard engine != nil else { return [] }
         let ignore = item("Ignore New Copies", #selector(toggleIgnoring))
@@ -90,7 +94,9 @@ public final class ClipboardModule: BrolModule {
             do {
                 try run()
                 isPaused = false
+                resumeFailure = nil
             } catch {
+                resumeFailure = error.localizedDescription
                 NSLog("Brol clipboard: could not resume: %@", error.localizedDescription)
             }
         }

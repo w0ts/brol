@@ -28,6 +28,7 @@ final class LauncherSession {
     private static var activeSession: LauncherSession?
     /// One watchdog shell is enough for the process.
     private static var watchdogStarted = false
+    private var remapRetries: Task<Void, Never>?
 
     init() throws {
         hotKeys = try Self.hotKeyCenter()
@@ -44,6 +45,7 @@ final class LauncherSession {
         EditMenu.ensureInstalled()
         registerHotKeys()
         applyRemap()
+        reapplyRemapSoon()
         startWatchdog()
         watchKeyboardsAndWake()
         if let problem = loaded.problem {
@@ -52,6 +54,7 @@ final class LauncherSession {
     }
 
     func stop(restoreCapsLock: Bool) {
+        remapRetries?.cancel()
         launcher.hide()
         refusedKeys = hotKeys.set([])
         deviceWatcher?.stop()
@@ -167,6 +170,17 @@ final class LauncherSession {
         remapper.apply { [weak self] problem in
             self?.remapProblem = problem
             if let problem { Log.app.error("Caps Lock remap failed: \(problem, privacy: .public)") }
+        }
+    }
+
+    /// The watchdog of a just-quit Caps Canaveral or Brol polls every second and clears the mapping it finds.
+    private func reapplyRemapSoon() {
+        remapRetries = Task { [weak self] in
+            for _ in 0..<2 {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                self?.applyRemap()
+            }
         }
     }
 

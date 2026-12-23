@@ -37,7 +37,7 @@ let windowsTargets: [Target] = [
         swiftSettings: [.swiftLanguageMode(.v5), .define("RECTANGLE_EMBEDDED")]
     ),
     .target(name: "Windows", dependencies: ["BrolKit", "Rectangle"], path: "Modules/Windows/Module"),
-    .testTarget(name: "WindowsTests", dependencies: ["Windows", "Rectangle"]),
+    .testTarget(name: "WindowsTests", dependencies: ["Windows", "Rectangle", "MASShortcut"]),
 ]
 
 // MARK: - Clipboard (Maccy)
@@ -86,9 +86,8 @@ let clipboardTargets: [Target] = [
 
 // MARK: - Package
 
-/// Rectangle pins this MASShortcut revision in its own project.
-let masShortcut = Package.Dependency.package(
-    url: "https://github.com/rxhanson/MASShortcut", revision: "30e95b68937745394bebcdf4f72fa4ce2d90cdb5")
+/// Rectangle's pinned MASShortcut, with a patch so that it leaves other modules' hot keys alone.
+let masShortcut = Package.Dependency.package(path: "Vendor/MASShortcut")
 
 let testedModules = ["MicMute", "MiddleClick", "ClaudeVoice", "Widgets"]
 

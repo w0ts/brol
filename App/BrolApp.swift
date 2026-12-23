@@ -20,6 +20,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private var statusItem: NSStatusItem?
     private var signalSources: [DispatchSourceSignal] = []
+    private var appLaunches: NSKeyValueObservation?
 
     static func main() {
         let app = NSApplication.shared
@@ -35,10 +36,14 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         item.menu = menu
         statusItem = item
+        EditMenu.ensureInstalled()
         for module in registry.modules {
             module.onChange = { [weak self] in self?.refreshIcon() }
         }
-        Task { await startEnabledModules() }
+        Task {
+            await startEnabledModules()
+            watchForStandaloneApps()
+        }
         refreshIcon()
         quitOnSignals()
     }
@@ -108,19 +113,37 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             registry.setEnabled(module, false)
             return refreshIcon()
         }
-        Task {
-            guard await clearStandaloneApps(for: module) else { return }
-            registry.setEnabled(module, true)
-            refreshIcon()
-        }
+        Task { await switchOn(module) }
     }
 
     /// The old apps come back through their login items, so this is asked at every launch too.
     private func startEnabledModules() async {
         for module in registry.modules where registry.isEnabled(module) {
-            if await clearStandaloneApps(for: module) { registry.setEnabled(module, true) }
+            await switchOn(module)
         }
+    }
+
+    /// Switches the module on, or off when the user keeps its standalone app.
+    private func switchOn(_ module: any BrolModule) async {
+        let cleared = await clearStandaloneApps(for: module)
+        registry.setEnabled(module, cleared)
         refreshIcon()
+    }
+
+    /// Not the workspace's launch notification: it is not posted for menu bar apps.
+    private func watchForStandaloneApps() {
+        appLaunches = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+            Task { @MainActor in self?.standaloneAppsMayHaveStarted() }
+        }
+    }
+
+    private func standaloneAppsMayHaveStarted() {
+        for module in registry.modules where registry.isRunning(module) && !module.pausesForStandaloneApps {
+            guard !quitter.running(among: module.standaloneApps).isEmpty else { continue }
+            // Off first, so that the two never run side by side while the question is open.
+            registry.setEnabled(module, false)
+            Task { await switchOn(module) }
+        }
     }
 
     /// True when nothing stands in the way: no standalone app runs, or the user let Brol quit it.

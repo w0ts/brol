@@ -1,5 +1,5 @@
 {
-  "originHash" : "95ab8699b248e12a331ab86a8da742548eb59230c5ed20a5e568dee7e0cdf25b",
+  "originHash" : "2249219af7ae963686b1f23e8a051bd7bb67d28b50c812c1d026c6e96ae31e4a",
   "pins" : [
     {
       "identity" : "defaults",
@@ -26,14 +26,6 @@
       "state" : {
         "revision" : "772133d9dbe800fdac0473226822994c5c162c58",
         "version" : "3.1.0"
-      }
-    },
-    {
-      "identity" : "masshortcut",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/rxhanson/MASShortcut",
-      "state" : {
-        "revision" : "30e95b68937745394bebcdf4f72fa4ce2d90cdb5"
       }
     },
     {
