@@ -6,3 +6,4 @@ Local.xcconfig
 worktrees/
 .idea/
 .DS_Store
+App/Brol.entitlements

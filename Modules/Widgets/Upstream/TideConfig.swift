@@ -1,0 +1,1 @@
+../../../Vendor/MyWidgets/Shared/TideConfig.swift

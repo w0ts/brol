@@ -11,6 +11,7 @@ settings:
     CODE_SIGN_STYLE: Manual
     ENABLE_HARDENED_RUNTIME: YES
     SWIFT_VERSION: "6.0"
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO   # no get-task-allow in a shipped signature
 packages:
   BrolKit:
     path: .
@@ -18,16 +19,121 @@ targets:
   Brol:
     type: application
     platform: macOS
-    sources: [App]
+    sources:
+      - App
+      # Claude Voice: the "Toggle Claude voice" Shortcuts action and the menu icons.
+      - Vendor/claude-code-voice/App/ToggleIntent.swift
+      - Vendor/claude-code-voice/Shared/MuteState.swift
+      - Vendor/claude-code-voice/Shared/Assets.xcassets
+      # My Widgets: tide data it reads from its bundle.
+      - path: Vendor/MyWidgets/data/tideports.json
+        buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
+      - path: Vendor/MyWidgets/data/tidebrest.json
+        buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
     dependencies:
       - package: BrolKit
         product: BrolModules
+      - target: BrolClaudeVoiceControl
+      - target: BrolWidgets
+      - target: BrolClaudeVoiceMarker
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     info:
       path: App/Info.plist
       properties:
         LSUIElement: true
+        BrolWidgetsAppGroup: $(WIDGETS_APP_GROUP)
+        BrolWidgetsConfigUTI: $(WIDGETS_CONFIG_UTI)
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: $(WIDGETS_CONFIG_UTI)
+            UTTypeDescription: My Widgets configuration
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [mywidgets]
+        NSMicrophoneUsageDescription: Claude Voice listens only after it asks "Reply?", to take your spoken answer to Claude.
+        NSSpeechRecognitionUsageDescription: Your spoken answer is turned into text on this Mac and sent to the Claude session that asked.
+    # Hardened runtime: the microphone needs its entitlement, or the input stays silent.
+    entitlements:
+      path: App/Brol.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
+        com.apple.security.application-groups: [$(WIDGETS_APP_GROUP)]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""   # the AppIcon in Claude Voice's catalog is not Brol's
         CODE_SIGN_IDENTITY: "$(inherited)"
         DEVELOPMENT_TEAM: "$(inherited)"
+  BrolClaudeVoiceControl:
+    type: app-extension
+    platform: macOS
+    # Claude Voice's Control Center toggle, built from the submodule with a Brol bundle id.
+    sources:
+      - Vendor/claude-code-voice/Control/ClaudeVoiceControl.swift
+      - Vendor/claude-code-voice/Shared
+    info:
+      path: build/generated/ClaudeVoiceControl-Info.plist
+      properties:
+        CFBundleDisplayName: Claude Voice
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: BrolClaudeVoiceControl
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol.claude-voice-control
+        CODE_SIGN_ENTITLEMENTS: Vendor/claude-code-voice/Control/ClaudeVoiceControl.entitlements
+        CODE_SIGN_IDENTITY: "$(inherited)"
+        DEVELOPMENT_TEAM: "$(inherited)"
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
+  BrolClaudeVoiceMarker:
+    type: tool
+    platform: macOS
+    sources: [Modules/ClaudeVoice/Marker]
+    settings:
+      base:
+        PRODUCT_NAME: Claude Voice
+        PRODUCT_MODULE_NAME: ClaudeVoiceMarker
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol.claude-voice-marker
+        CODE_SIGN_IDENTITY: "$(inherited)"
+        DEVELOPMENT_TEAM: "$(inherited)"
+        SKIP_INSTALL: YES
+  BrolWidgets:
+    type: app-extension
+    platform: macOS
+    # My Widgets' widget extension, built from the submodule with a Brol bundle id.
+    sources:
+      - path: Vendor/MyWidgets/Widget
+        excludes: [Info.plist]
+      - Vendor/MyWidgets/Shared
+      - Modules/Widgets/Config
+      - path: Vendor/MyWidgets/data/tideports.json
+        buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
+      - path: Vendor/MyWidgets/data/tidebrest.json
+        buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
+    info:
+      path: build/generated/BrolWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Brol
+        BrolWidgetsAppGroup: $(WIDGETS_APP_GROUP)
+        BrolWidgetsConfigUTI: $(WIDGETS_CONFIG_UTI)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: build/generated/BrolWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups: [$(WIDGETS_APP_GROUP)]
+    settings:
+      base:
+        PRODUCT_NAME: BrolWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol.widgets
+        CODE_SIGN_IDENTITY: "$(inherited)"
+        DEVELOPMENT_TEAM: "$(inherited)"
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
+

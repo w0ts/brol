@@ -1,0 +1,1 @@
+../../../Vendor/MyWidgets/App/GrafanaSettingsView.swift
