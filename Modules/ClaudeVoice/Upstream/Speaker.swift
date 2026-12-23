@@ -1,0 +1,1 @@
+../../../Vendor/claude-code-voice/App/Speaker.swift
