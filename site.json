@@ -1,0 +1,6 @@
+{
+  "site": {"name": "Brol", "prefix": "brol", "repo": "https://github.com/w0ts/brol"},
+  "build": [
+    {"copy": "site/", "why": "the user page (the README is for developers); the w0ts header goes into <!--w0ts:header-->"}
+  ]
+}

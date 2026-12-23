@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brol · About</title>
+<meta name="description" content="Many small Mac tools behind one menu bar icon: microphone mute, app launcher, window shortcuts, clipboard history, mouse gestures, Logitech pairing and more. Switch on only the ones you want.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%231c1c2b'/%3E%3Cg fill='none' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23f5b942' d='M11 9h9a6 6 0 0 1 2 11.5l8 10.5'/%3E%3Cpath stroke='%23f26560' d='M11 20h6a5.5 5.5 0 0 1 0 11'/%3E%3Cpath stroke='%235cc0bf' d='M11 9v22h6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://w0ts.github.io/site-style/common.css">
+<style>
+:root { --accent: #e8467c; --accent-text-l: #b8245a; --accent-text-d: #f0709a; }
+section:has(> .app-icon) { display: flow-root; }
+.app-icon { float: right; width: 112px; height: 112px; margin: 0 0 0 20px; }
+@media (max-width: 480px) { .app-icon { width: 72px; height: 72px; } }
+kbd { font: .85em ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 5px; border-radius: 4px;
+  border: 1px solid rgba(127,127,127,.45); }
+</style>
+<!--w0ts:switcher-->
+</head>
+<body>
+<main>
+  <!--w0ts:header-->
+
+  <section>
+    <img class="app-icon" src="img/icon.png" alt="Brol's icon: the letters b and R in teal, coral and amber" width="112" height="112">
+    <h2>One icon instead of nine</h2>
+    <p>Brol is Belgian for a pile of odds and ends. This one is a macOS menu bar app that holds several small tools, with one icon, one Preferences window and one login item for all of them.</p>
+    <p>Every tool is off until you switch it on. Switch it off again and its shortcuts and key changes go with it.</p>
+  </section>
+
+  <section>
+    <h2>The tools</h2>
+    <ul>
+      <li><b>Mic Mute.</b> One shortcut for the Mac's microphone, whatever the call app. Tap <kbd>⌘</kbd> <kbd>§</kbd> to mute or unmute, or hold it to talk. You can pick another shortcut in Preferences.</li>
+      <li><b>Launcher.</b> Press <kbd>Caps Lock</kbd>, type a few letters, open the app. This is <a href="https://w0ts.github.io/caps-canaveral/">Caps Canaveral</a>.</li>
+      <li><b>Windows.</b> Move and resize windows with shortcuts, or by dragging them to a screen edge. Built from <a href="https://github.com/rxhanson/Rectangle">Rectangle</a>.</li>
+      <li><b>Clipboard.</b> A searchable history of what you copied. Built from <a href="https://github.com/p0deje/Maccy">Maccy</a>.</li>
+      <li><b>Middle Click.</b> Tap the trackpad with three fingers for a middle click.</li>
+      <li><b>Mouse Gestures.</b> Hold the right button and draw a shape to run a shortcut, a media key or a window action.</li>
+      <li><b>Logitech.</b> Pair devices with Unifying and Bolt receivers, keep the wheel in ratchet, get a warning when a battery runs low, and switch the keyboard's backlight.</li>
+      <li><b>Claude Voice.</b> Mute, volume and voice replies for Claude Code's spoken alerts. This is <a href="https://w0ts.github.io/claude-code-voice/">Claude Voice</a>.</li>
+      <li><b>Widgets.</b> Desktop widgets for wind, tides, webcams and Claude usage. Built from <a href="https://github.com/w0ts/MyWidgets">My Widgets</a>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Install</h2>
+    <p>macOS 26 or later, on a Mac with Apple silicon.</p>
+    <ol>
+      <li><a href="https://github.com/w0ts/brol/releases/latest">Download the latest <b>Brol</b> .zip</a> and open it.</li>
+      <li>Drag <b>Brol</b> into <b>Applications</b>, then open it from there. Its icon appears in the menu bar.</li>
+      <li>Switch on the tools you want, under <b>Modules</b> in the menu or in <b>Preferences…</b></li>
+      <li>To keep it running, turn on <b>Open at Login</b> in Preferences, under General.</li>
+    </ol>
+    <p>The app is signed and notarized by Apple. It does not look for updates yet: new versions appear on the <a href="https://github.com/w0ts/brol/releases">releases page</a>.</p>
+  </section>
+
+  <section>
+    <h2>Permissions</h2>
+    <p>macOS only needs to allow what the tools you switch on use:</p>
+    <ul>
+      <li><b>Accessibility:</b> Windows, Clipboard, Middle Click and Mouse Gestures.</li>
+      <li><b>Input Monitoring:</b> Logitech.</li>
+      <li><b>Microphone and Speech Recognition:</b> Claude Voice, for voice replies.</li>
+    </ul>
+    <p>Mic Mute, Launcher and Widgets need none of these.</p>
+  </section>
+
+  <section>
+    <h2>Good to know</h2>
+    <ul>
+      <li><b>Already using one of these apps?</b> Launcher, Windows, Clipboard and Claude Voice use the settings of the app they come from, so do not run both at once. If the other app is open, Brol asks and quits it.</li>
+      <li><b>Coming from Maccy?</b> The Clipboard tool uses Maccy's own history. Make a copy of it first: the <code>Storage.sqlite</code> files in <code>~/Library/Containers/org.p0deje.Maccy/Data/Library/Application Support/Maccy/</code>.</li>
+      <li><b>Bolt receivers are new here.</b> Pairing with one has been tested against a simulated receiver, not yet on real hardware.</li>
+      <li><b>This is an early version.</b> If something breaks, <a href="https://github.com/w0ts/brol/issues">open an issue</a>.</li>
+    </ul>
+    <p>Brol is free and open source (MIT). It is not affiliated with Logitech, Rectangle or Maccy.</p>
+  </section>
+
+</main>
+</body>
+</html>

@@ -1,9 +1,10 @@
 # Brol
 
-One macOS menu bar app that holds several small tools as modules, instead of one icon and one login item per tool.
-Every module is off until it is switched on. macOS 26, Swift, MIT.
+> ## [→ w0ts.github.io/brol](https://w0ts.github.io/brol/)
+> **What Brol is, how to install and use it: on the site.**
+> This README is for developers.
 
-There is no release to download yet: build it from source.
+One macOS menu bar app (Swift, macOS 26) that holds several small tools as modules, off until switched on. MIT.
 
 ## Modules
 
@@ -21,9 +22,7 @@ There is no release to download yet: build it from source.
 
 Pairing with a Logi Bolt receiver has only been tested against a simulated receiver so far, not on real hardware.
 
-Brol is not affiliated with these projects. Modules built from a standalone app use that app's existing settings, so
-the two should not run at the same time. Before trying the Clipboard module, back up Maccy's history: see
-[docs/TRY.md](docs/TRY.md).
+Brol is not affiliated with these projects. Modules built from a standalone app use that app's existing settings.
 
 ## Build
 
@@ -53,6 +52,7 @@ publishes the zip (Apple silicon only). Started by hand, it does the same but on
 | `Modules/<Name>/` | One folder per module |
 | `Vendor/` | The existing tools, as git submodules; Brol's patches to the forks are on their `brol` branch |
 | `Tests/` | Logic tests |
+| `site/` | The user page, laid out from `site.json` and published by `.github/workflows/pages.yml` |
 | `docs/` | The plan, first-run notes, and how [Rectangle](docs/rectangle.md) and [Maccy](docs/maccy.md) are built in |
 
 ## Licence
