@@ -7,6 +7,7 @@ import Rectangle
 public final class WindowsModule: BrolModule {
     public let id = "Windows"
     public let title = "Windows"
+    public let standaloneApps = [StandaloneApp(bundleID: "com.knollsoft.Rectangle", name: "Rectangle")]
     public let permissions: [ModulePermission] = [.accessibility]
     public var onChange: () -> Void = {}
 

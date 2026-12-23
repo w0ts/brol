@@ -6,6 +6,7 @@ import BrolKit
 public final class WidgetsModule: BrolModule {
     public let id = "Widgets"
     public let title = "Widgets"
+    public let standaloneApps = [StandaloneApp(bundleID: "com.motscousus.MyWidgets", name: "My Widgets")]
     public var onChange: () -> Void = {}
 
     static let standaloneID = "com.motscousus.MyWidgets"

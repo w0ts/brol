@@ -32,10 +32,20 @@ targets:
         buildPhase: {copyFiles: {destination: resources, subpath: BundledConfig}}
       # Rectangle looks its images, strings and storyboards up in the main bundle.
       - path: Vendor/Rectangle/Rectangle/Assets.xcassets
-      - path: Vendor/Rectangle/Rectangle/Localizable.xcstrings
+      - path: build/generated/Localizable.xcstrings   # Rectangle and Maccy combined (scripts/merge-strings.py)
       - path: Vendor/Rectangle/Rectangle/mul.lproj/Main.xcstrings
       - path: Vendor/Rectangle/Rectangle/Base.lproj/Main.storyboard
       - path: Vendor/Rectangle/Rectangle/Logging/LogViewer.storyboard
+      # Maccy's code looks its strings, images and sounds up in the main bundle (docs/maccy.md).
+      - path: Vendor/Maccy/Maccy
+        name: MaccyResources
+        excludes: ["**/Localizable.strings"]
+        includes: ["**/*.strings", "**/*.stringsdict", "Assets.xcassets", "Sounds/*.caf"]
+        buildPhase: resources
+      - path: Modules/Clipboard/Maccy-LICENSE.txt
+        buildPhase: resources
+      - path: Modules/Windows/Rectangle-LICENSE.txt
+        buildPhase: resources
     dependencies:
       - package: BrolKit
         product: BrolModules
@@ -73,7 +83,6 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: ""   # the AppIcon in Claude Voice's catalog is not Brol's
         CODE_SIGN_IDENTITY: "$(inherited)"
         # Rectangle's asset catalog has an AppIcon set, which is not Brol's icon.
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         DEVELOPMENT_TEAM: "$(inherited)"
   BrolClaudeVoiceControl:
     type: app-extension

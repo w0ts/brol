@@ -6,6 +6,7 @@ import BrolKit
 public final class LauncherModule: BrolModule {
     public let id = "Launcher"
     public let title = "Launcher"
+    public let standaloneApps = [StandaloneApp(bundleID: "io.github.w0ts.caps-canaveral", name: "Caps Canaveral")]
     public var onChange: () -> Void = {}
 
     static let standaloneID = "io.github.w0ts.caps-canaveral"

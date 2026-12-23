@@ -7,6 +7,7 @@ import os
 public final class ClaudeVoiceModule: BrolModule {
     public let id = "ClaudeVoice"
     public let title = "Claude Voice"
+    public let standaloneApps = [StandaloneApp(bundleID: "io.github.hdavid.claude-code-voice", name: "Claude Voice")]
     public var onChange: () -> Void = {}
 
     static let standaloneID = "io.github.hdavid.claude-code-voice"

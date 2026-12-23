@@ -10,6 +10,7 @@ import os
 public final class MicMuteModule: NSObject, BrolModule {
     public let id = "MicMute"
     public let title = "Mic Mute"
+    public let standaloneApps = [StandaloneApp(bundleID: "com.muteem.ge", name: "Muteem")]
     public var onChange: () -> Void = {}
     public private(set) var statusImage: NSImage?
 
