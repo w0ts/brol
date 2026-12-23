@@ -1,0 +1,58 @@
+# Brol
+
+One macOS menu bar app that holds several small tools as modules, instead of one icon and one login item per tool.
+Every module is off until it is switched on. macOS 26, Swift, MIT.
+
+There is no release to download yet: build it from source.
+
+## Modules
+
+| Module | What it does | Built from |
+|---|---|---|
+| Mic Mute | Global shortcuts that mute the Mac's microphone, in every call app | Brol |
+| Launcher | Type a few letters, open the app | [Caps Canaveral](https://github.com/w0ts/caps-canaveral) |
+| Claude Voice | Claude's spoken alerts: mute, volume and voice replies | [Claude Voice](https://github.com/w0ts/claude-code-voice) |
+| Widgets | Wind, tides, webcams and Claude usage | [My Widgets](https://github.com/w0ts/MyWidgets) |
+| Windows | Move and resize windows with shortcuts and by dragging | [Rectangle](https://github.com/rxhanson/Rectangle) |
+| Clipboard | Clipboard history | [Maccy](https://github.com/p0deje/Maccy) |
+| Middle Click | A three-finger trackpad tap sends a middle click | Brol |
+| Mouse Gestures | Hold the right button and draw a shape to run a shortcut, a media key or a window action | Brol |
+| Logitech | Unifying pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight | Brol, partly ported from [OpenLogi](https://github.com/AprilNEA/OpenLogi) |
+
+Brol is not affiliated with these projects. Modules built from a standalone app use that app's existing settings, so
+the two should not run at the same time. Before trying the Clipboard module, back up Maccy's history: see
+[docs/TRY.md](docs/TRY.md).
+
+## Build
+
+Needs macOS 26, Xcode with Swift 6.2 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+git clone --recurse-submodules https://github.com/w0ts/brol.git
+cd brol
+swift test      # logic tests
+./build.sh      # build/Build/Products/Release/Brol.app
+```
+
+Builds are signed ad hoc by default. To sign with your own identity, set `CODE_SIGN_IDENTITY` and `DEVELOPMENT_TEAM`
+in a git-ignored `Local.xcconfig` (see `Signing.xcconfig`).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `App/` | The app target |
+| `Sources/BrolKit/` | The shell: menu, Preferences window, module contract (`BrolModule.swift`) |
+| `Modules/<Name>/` | One folder per module |
+| `Vendor/` | The existing tools, as git submodules; Brol's patches to the forks are on their `brol` branch |
+| `Tests/` | Logic tests |
+| `docs/` | The plan, first-run notes, and how [Rectangle](docs/rectangle.md) and [Maccy](docs/maccy.md) are built in |
+
+## Licence
+
+Brol's own code is [MIT](LICENSE). Code from other projects keeps its own licence:
+
+- Rectangle, MIT: [Rectangle-LICENSE.txt](Modules/Windows/Rectangle-LICENSE.txt)
+- Maccy, MIT: [Maccy-LICENSE.txt](Modules/Clipboard/Maccy-LICENSE.txt)
+- OpenLogi, MIT: [Logitech-NOTICE.txt](Modules/Logitech/Logitech-NOTICE.txt)
+- MASShortcut (used by Rectangle), BSD 2-clause: `LICENSE` in the `Vendor/MASShortcut` submodule
