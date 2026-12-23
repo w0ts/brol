@@ -56,7 +56,7 @@ struct ModuleHeader: View {
                     }
                 }
                 ForEach(module.permissions, id: \.self) { permission in
-                    PermissionRow(permission: permission, granted: model.granted.contains(permission))
+                    PermissionRow(permission: permission, granted: model.granted.contains(permission), answered: model.refresh)
                 }
                 if let note = module.unavailableNote {
                     Text(note).foregroundStyle(.secondary).padding(.top, 12)
@@ -71,13 +71,22 @@ struct ModuleHeader: View {
 private struct PermissionRow: View {
     let permission: ModulePermission
     let granted: Bool
+    let answered: () -> Void
 
     var body: some View {
         HStack {
             Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle")
                 .foregroundStyle(granted ? .green : .orange)
             Text("\(permission.title): \(granted ? "allowed" : "not allowed yet")")
-            if !granted, let url = permission.settingsURL {
+            if !granted, permission.canRequest {
+                Button("Allow…") {
+                    Task {
+                        await permission.request()
+                        answered()
+                    }
+                }
+                .controlSize(.small)
+            } else if !granted, let url = permission.settingsURL {
                 Button("Open System Settings") { NSWorkspace.shared.open(url) }
                     .controlSize(.small)
             }

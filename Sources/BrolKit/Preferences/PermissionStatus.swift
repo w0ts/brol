@@ -29,6 +29,31 @@ public extension ModulePermission {
         }
     }
 
+    /// macOS has not asked the user yet. Until it has, the app is not in the list in System Settings,
+    /// and those two lists have no button to add it.
+    var canRequest: Bool {
+        switch self {
+        case .microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
+        case .speechRecognition: SFSpeechRecognizer.authorizationStatus() == .notDetermined
+        case .accessibility, .inputMonitoring: false
+        }
+    }
+
+    /// Shows the system's question, and returns once it is answered.
+    nonisolated func request() async {
+        switch self {
+        case .microphone:
+            _ = await AVCaptureDevice.requestAccess(for: .audio)
+        case .speechRecognition:
+            // Answered on a background queue, so nothing here may belong to the main actor.
+            await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { @Sendable _ in continuation.resume() }
+            }
+        case .accessibility, .inputMonitoring:
+            break
+        }
+    }
+
     /// The pane of System Settings where it is granted.
     var settingsURL: URL? {
         let anchor = switch self {
