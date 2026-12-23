@@ -5,6 +5,8 @@ struct RightButtonMachine: Equatable, Sendable {
     static let threshold = 10.0
     /// Closer points add nothing to the shape or the trail.
     static let spacing = 2.0
+    /// Far more than a gesture needs. A very long drag must not slow the event tap down.
+    static let longest = 2000
 
     enum Phase: Equatable, Sendable {
         case idle
@@ -60,7 +62,8 @@ struct RightButtonMachine: Equatable, Sendable {
             guard start.distance(to: point) > Self.threshold else { return step(phase, .moveOnly) }
             return step(.drawing([start, point]), .moveOnly, .begin([start, point]))
         case .drawing(let points):
-            guard let last = points.last, last.distance(to: point) >= Self.spacing else { return step(phase, .moveOnly) }
+            guard let last = points.last, last.distance(to: point) >= Self.spacing,
+                  points.count < Self.longest else { return step(phase, .moveOnly) }
             return step(.drawing(points + [point]), .moveOnly, .extend(point))
         }
     }

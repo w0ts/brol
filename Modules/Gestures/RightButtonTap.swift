@@ -62,7 +62,12 @@ final class RightButtonTap {
     private func handle(_ type: CGEventType, _ event: CGEvent, _ proxy: CGEventTapProxy) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             interrupt()
-            if let port { CGEvent.tapEnable(tap: port, enable: true) }
+            // Without the permission, a tap switched on again could hang every right click.
+            if !AXIsProcessTrusted() {
+                stop()
+            } else if let port {
+                CGEvent.tapEnable(tap: port, enable: true)
+            }
             return true
         }
         let location = event.location
