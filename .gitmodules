@@ -1,0 +1,15 @@
+[submodule "Vendor/caps-canaveral"]
+	path = Vendor/caps-canaveral
+	url = git@github.com:w0ts/caps-canaveral.git
+[submodule "Vendor/claude-code-voice"]
+	path = Vendor/claude-code-voice
+	url = git@github.com:w0ts/claude-code-voice.git
+[submodule "Vendor/MyWidgets"]
+	path = Vendor/MyWidgets
+	url = git@github.com:hdavid/MyWidgets.git
+[submodule "Vendor/Rectangle"]
+	path = Vendor/Rectangle
+	url = git@github.com:w0ts/Rectangle.git
+[submodule "Vendor/Maccy"]
+	path = Vendor/Maccy
+	url = git@github.com:w0ts/Maccy.git

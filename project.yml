@@ -1,0 +1,33 @@
+name: Brol
+options:
+  bundleIdPrefix: io.github.w0ts
+  deploymentTarget:
+    macOS: "26.0"
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+settings:
+  base:
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_VERSION: "6.0"
+packages:
+  BrolKit:
+    path: .
+targets:
+  Brol:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: BrolKit
+        product: BrolModules
+    info:
+      path: App/Info.plist
+      properties:
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.w0ts.brol
+        CODE_SIGN_IDENTITY: "$(inherited)"
+        DEVELOPMENT_TEAM: "$(inherited)"

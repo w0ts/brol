@@ -1,0 +1,18 @@
+# Brol
+
+One macOS menu bar app (macOS 26) holding several tools as modules. Plan: `docs/PLAN.md`.
+
+## Module contract
+
+- A module lives in `Modules/<Name>/` and implements `BrolModule` (`Sources/BrolKit/BrolModule.swift`).
+- The shell owns the only menu bar icon and "Open at Login". A module never adds its own.
+- `stop()` undoes everything `start()` did (hot keys, event taps, remaps). Modules are off by default.
+- Existing tools are git submodules in `Vendor/`. Patches to them go on a `brol` branch of the submodule.
+- Pure logic goes in files without AppKit, with tests in `Tests/`.
+
+## Build
+
+    swift test          # logic tests
+    ./build.sh          # Brol.app under build/
+
+Signing: copy an identity into the git-ignored `Local.xcconfig` (see `Signing.xcconfig`).

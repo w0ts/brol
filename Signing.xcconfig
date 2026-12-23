@@ -1,0 +1,4 @@
+// Ad-hoc by default; put your identity in the git-ignored Local.xcconfig.
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

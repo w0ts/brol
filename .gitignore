@@ -1,0 +1,8 @@
+.build/
+build/
+Brol.xcodeproj/
+App/Info.plist
+Local.xcconfig
+worktrees/
+.idea/
+.DS_Store
