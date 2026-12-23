@@ -52,5 +52,5 @@ Every ported module reads and writes the standalone app's existing preferences a
 
 ## State (2026-12-23)
 
-Built and installed, not yet tried (docs/TRY.md). Nothing after the first commit is pushed: the User wants
-to try Brol first. Then push the `brol` branch of each patched submodule, then `main`.
+Built and installed, not yet tried (docs/TRY.md). Pushed: own tools' patches are on their `main`, the forks' on their
+`brol` branch. CI tests and builds every push to `main`; a `vX.Y.Z` tag signs, notarizes and publishes a release.

@@ -11,6 +11,8 @@ settings:
     CODE_SIGN_STYLE: Manual
     ENABLE_HARDENED_RUNTIME: YES
     SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"          # scripts/package.sh sets both from the release tag
+    CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO   # no get-task-allow in a shipped signature
 packages:
   BrolKit:
@@ -62,6 +64,8 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         BrolWidgetsAppGroup: $(WIDGETS_APP_GROUP)
         BrolWidgetsConfigUTI: $(WIDGETS_CONFIG_UTI)
@@ -96,6 +100,8 @@ targets:
     info:
       path: build/generated/ClaudeVoiceControl-Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Claude Voice
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -136,6 +142,8 @@ targets:
     info:
       path: build/generated/BrolWidgets-Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Brol
         BrolWidgetsAppGroup: $(WIDGETS_APP_GROUP)
         BrolWidgetsConfigUTI: $(WIDGETS_CONFIG_UTI)

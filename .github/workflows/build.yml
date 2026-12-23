@@ -1,0 +1,32 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job, tests first: a failing test stops the run before the app is built.
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Tests
+        run: swift test
+      - name: Tools
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+      # Ad-hoc signed: proves the app builds. Releases come from release.yml.
+      - name: Build and package
+        run: scripts/package.sh

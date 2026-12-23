@@ -1,5 +1,6 @@
 .build/
 build/
+dist/
 Brol.xcodeproj/
 App/Info.plist
 Local.xcconfig

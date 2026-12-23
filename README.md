@@ -37,6 +37,11 @@ swift test      # logic tests
 Builds are signed ad hoc by default. To sign with your own identity, set `CODE_SIGN_IDENTITY` and `DEVELOPMENT_TEAM`
 in a git-ignored `Local.xcconfig` (see `Signing.xcconfig`).
 
+## Release
+
+Push a tag `vX.Y.Z`. `.github/workflows/release.yml` runs the tests, then builds, signs and notarizes the app and
+publishes the zip (Apple silicon only). Started by hand, it does the same but only leaves the zip as an artifact.
+
 ## Layout
 
 | Path | What |
