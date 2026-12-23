@@ -1,6 +1,6 @@
 /// Drives one pairing attempt on a receiver and leaves its lock closed and its flags as found.
 @MainActor
-final class PairingSession {
+final class PairingSession: PairingAttempt {
     struct Timing {
         /// The receiver confirms its lock within 2 s or not at all.
         var lockConfirmation = Duration.seconds(2)
@@ -46,7 +46,7 @@ final class PairingSession {
 
         do {
             try await receiver.setNotificationFlags(
-                found | UnifyingReceiver.wireless | UnifyingReceiver.softwarePresent
+                found | ReceiverFlags.wireless | ReceiverFlags.softwarePresent
             )
             if !machine.isFinished {
                 try await receiver.openLock()
@@ -61,6 +61,8 @@ final class PairingSession {
         return machine.phase
     }
 
+    var abandonRequest: HIDPPReport { receiver.closeLockRequest }
+
     func cancel() {
         feed(.cancel)
     }
@@ -70,7 +72,7 @@ final class PairingSession {
         do {
             if case .failed = machine.phase { try await receiver.closeLock() }
             // Arrival notifications stay on: the module listens for reconnects.
-            try await receiver.setNotificationFlags(found | UnifyingReceiver.wireless)
+            try await receiver.setNotificationFlags(found | ReceiverFlags.wireless)
         } catch {
             logitechLog("could not restore the receiver after pairing: \(error)")
         }

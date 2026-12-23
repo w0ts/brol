@@ -1,6 +1,6 @@
 /// One device as the pane and the menu show it.
 struct LogiDevice: Equatable, Sendable, Identifiable {
-    /// Where it is: a Unifying slot, or its own connection (Bluetooth, cable).
+    /// Where it is: a receiver's slot, or its own connection (Bluetooth, cable).
     enum Place: Equatable, Sendable {
         case receiver(link: String, slot: UInt8)
         case direct(link: String)

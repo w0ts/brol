@@ -14,7 +14,7 @@ public final class LogitechModule: BrolModule {
     ]
     public var onChange: () -> Void = {}
     public let symbol = "keyboard.badge.ellipsis"
-    public let summary = "Unifying pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight."
+    public let summary = "Unifying and Bolt pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight."
 
     /// Time for Bluetooth and the receiver to be back after the Mac wakes.
     private static let wakeDelay = Duration.seconds(3)

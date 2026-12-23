@@ -1,4 +1,4 @@
-Brol Logitech module: the HID++ framing, the Unifying receiver registers and pairing flow, and the backlight and
+Brol Logitech module: the HID++ framing, the Unifying and Bolt receiver registers and pairing flows, and the backlight and
 SmartShift byte layouts are ported from OpenLogi (https://github.com/AprilNEA/OpenLogi), MIT or Apache-2.0.
 Used here under the MIT license:
 

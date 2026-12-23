@@ -123,7 +123,7 @@ struct EngineTests {
         let fake = FakeReceiver(devices: [:])
         let engine = try await engine(fake)
         fake.afterLockOpen = [short(0xff, 0x4a, 0x01)]
-        let pairing = Task { await engine.pair() }
+        let pairing = Task { await engine.pair(on: "usb") }
         while !fake.writes.contains(short(0xff, 0x80, 0xb2, 0x01, 0x00, 30)) { await Task.yield() }
         engine.stop()
         await pairing.value
@@ -134,7 +134,7 @@ struct EngineTests {
         let fake = FakeReceiver(devices: [:])
         let engine = try await engine(fake)
         fake.afterLockOpen = [short(0xff, 0x4a, 0x01)]
-        let pairing = Task { await engine.pair() }
+        let pairing = Task { await engine.pair(on: "usb") }
         while !engine.pairing.isRunning { await Task.yield() }
         engine.detach(id: "usb")
         await pairing.value
@@ -177,14 +177,5 @@ struct EngineTests {
         await engine.setBacklight(.on(false), for: "usb#1")
         #expect(engine.devices.first?.backlight?.isOn == false)
         #expect(engine.problem == nil)
-    }
-
-    @Test func aBoltReceiverIsOnlyNoted() throws {
-        let link = FakeLink()
-        let engine = LogitechEngine(defaults: try testDefaults())
-        engine.attach(id: "bolt", productID: 0xc548, link: link)
-        #expect(engine.hasBoltReceiver)
-        #expect(!engine.hasReceiver)
-        #expect(link.written.isEmpty)
     }
 }

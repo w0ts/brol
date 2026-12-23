@@ -18,8 +18,10 @@ final class DeviceReader {
     private var wheels: [String: Wheel] = [:]
 
     /// Every device paired to the receiver, asleep ones included.
-    func receiverDevices(on channel: HIDPPChannel, link: String, keepRatchet: Bool) async throws -> [LogiDevice] {
-        let paired = try await UnifyingReceiver(channel: channel).pairedDevices()
+    func receiverDevices(
+        of receiver: any LogitechReceiver, link: String, keepRatchet: Bool
+    ) async throws -> [LogiDevice] {
+        let paired = try await receiver.pairedDevices()
         forgetWheels(on: link, unlessIn: paired)
         var devices: [LogiDevice] = []
         for slot in paired {
@@ -27,7 +29,7 @@ final class DeviceReader {
                 place: .receiver(link: link, slot: slot.slot),
                 name: slot.name, kind: slot.kind, isOnline: false
             )
-            devices.append(await details(of: entry, on: channel, keepRatchet: keepRatchet))
+            devices.append(await details(of: entry, on: receiver.channel, keepRatchet: keepRatchet))
         }
         return devices
     }
@@ -74,7 +76,7 @@ final class DeviceReader {
     }
 
     /// Slots that were emptied or given to another device since they were read.
-    private func forgetWheels(on link: String, unlessIn paired: [UnifyingReceiver.PairedSlot]) {
+    private func forgetWheels(on link: String, unlessIn paired: [PairedSlot]) {
         wheels = wheels.filter { _, wheel in
             wheel.place.link != link
                 || paired.contains { $0.slot == wheel.place.index && $0.name == wheel.name }

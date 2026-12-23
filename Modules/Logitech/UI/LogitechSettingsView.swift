@@ -7,7 +7,7 @@ struct LogitechSettingsView: View {
     var body: some View {
         Form {
             devicesSection
-            PairingSection(engine: engine)
+            pairingSections
             ForEach(engine.devices.filter { $0.backlight != nil }) { device in
                 if let backlight = device.backlight {
                     BacklightSection(engine: engine, device: device, backlight: backlight)
@@ -44,17 +44,28 @@ struct LogitechSettingsView: View {
                     }
                 } label: {
                     Label(device.name, systemImage: symbol(for: device.kind))
-                    Text(device.isPaired ? "Unifying receiver" : "Bluetooth or cable")
+                    Text(connection(of: device))
                 }
-            }
-            if engine.hasBoltReceiver {
-                Text("A Bolt receiver is plugged in. Brol does not manage Bolt receivers.")
-                    .foregroundStyle(.secondary)
             }
             if let problem = engine.problem {
                 Text("⚠︎ \(problem)")
             }
         }
+    }
+
+    @ViewBuilder private var pairingSections: some View {
+        ForEach(engine.receivers) { PairingSection(engine: engine, receiver: $0) }
+        if engine.receivers.isEmpty {
+            Section("Pair a device") {
+                Text("No Unifying or Bolt receiver is plugged in.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func connection(of device: LogiDevice) -> String {
+        guard device.isPaired else { return "Bluetooth or cable" }
+        let family = engine.receivers.first { $0.id == device.place.link }?.family
+        return family.map { "\($0.name) receiver" } ?? "Receiver"
     }
 
     private var behaviourSection: some View {

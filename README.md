@@ -17,7 +17,9 @@ There is no release to download yet: build it from source.
 | Clipboard | Clipboard history | [Maccy](https://github.com/p0deje/Maccy) |
 | Middle Click | A three-finger trackpad tap sends a middle click | Brol |
 | Mouse Gestures | Hold the right button and draw a shape to run a shortcut, a media key or a window action | Brol |
-| Logitech | Unifying pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight | Brol, partly ported from [OpenLogi](https://github.com/AprilNEA/OpenLogi) |
+| Logitech | Unifying and Bolt pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight | Brol, partly ported from [OpenLogi](https://github.com/AprilNEA/OpenLogi) |
+
+Pairing with a Logi Bolt receiver has only been tested against a simulated receiver so far, not on real hardware.
 
 Brol is not affiliated with these projects. Modules built from a standalone app use that app's existing settings, so
 the two should not run at the same time. Before trying the Clipboard module, back up Maccy's history: see

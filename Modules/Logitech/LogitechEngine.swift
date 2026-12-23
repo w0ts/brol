@@ -7,12 +7,16 @@ enum PairingStatus: Equatable, Sendable {
     case opening
     /// Listening until `until`.
     case searching(until: Date)
+    /// Bolt: the devices found so far, one of them to be picked.
+    case discovering([BoltDevice], until: Date)
+    /// Bolt: the picked device, and what to do on it once the receiver says so.
+    case confirming(BoltDevice, BoltPasskey?)
     case paired
     case failed(String)
 
     var isRunning: Bool {
         switch self {
-        case .opening, .searching: true
+        case .opening, .searching, .discovering, .confirming: true
         case .idle, .paired, .failed: false
         }
     }
@@ -22,13 +26,18 @@ enum PairingStatus: Equatable, Sendable {
 @MainActor
 @Observable
 final class LogitechEngine {
-    static let unifyingProductIDs = [0xc52b, 0xc532]
-    static let boltProductID = 0xc548
+    /// A receiver that is plugged in; `id` is its link.
+    struct Receiver: Equatable, Identifiable {
+        let id: String
+        let family: ReceiverFamily
+    }
+
     private static let pollInterval = Duration.seconds(300)
 
     private struct Node {
         let channel: HIDPPChannel
-        let isReceiver: Bool
+        /// nil for a device with a connection of its own.
+        let family: ReceiverFamily?
         var token = 0
         /// The notification flags found, when this module had to change them.
         var flagsFound: UInt32?
@@ -37,10 +46,13 @@ final class LogitechEngine {
     private(set) var devices: [LogiDevice] = []
     private(set) var pairing = PairingStatus.idle
     private(set) var settings: LogitechSettings
-    private(set) var hasBoltReceiver = false
+    /// The receiver of the last pairing attempt, which `pairing` is about.
+    private(set) var pairingLink: String?
     /// The last thing that could not be done, for the pane.
     private(set) var problem: String?
-    var hasReceiver: Bool { nodes.values.contains(where: \.isReceiver) }
+    var receivers: [Receiver] {
+        nodes.compactMap { id, node in node.family.map { Receiver(id: id, family: $0) } }.sorted { $0.id < $1.id }
+    }
 
     @ObservationIgnored var onChange: () -> Void = {}
     @ObservationIgnored var onLowBattery: (LogiDevice) -> Void = { _ in }
@@ -54,8 +66,7 @@ final class LogitechEngine {
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var delayed: Task<Void, Never>?
     @ObservationIgnored private var polling: Task<Void, Never>?
-    @ObservationIgnored private var session: PairingSession?
-    @ObservationIgnored private var pairingLink: String?
+    @ObservationIgnored private var attempt: (any PairingAttempt)?
     @ObservationIgnored private var isStopped = false
 
     init(defaults: UserDefaults, replyTimeout: Duration = .seconds(2), settleDelay: Duration = .seconds(1)) {
@@ -74,21 +85,17 @@ final class LogitechEngine {
         }
     }
 
-    /// A HID++ interface appeared. Bolt receivers are only noted: they are not handled.
+    /// A HID++ interface appeared.
     func attach(id: String, productID: Int, link: any HIDPPLink) {
-        guard productID != Self.boltProductID else {
-            hasBoltReceiver = true
-            return
-        }
         let channel = HIDPPChannel(link: link, timeout: replyTimeout)
-        var node = Node(channel: channel, isReceiver: Self.unifyingProductIDs.contains(productID))
+        var node = Node(channel: channel, family: ReceiverFamily(productID: productID))
         node.token = channel.observe { [weak self] report in self?.received(report, on: id) }
         nodes[id] = node
         refreshSoon()
     }
 
     func detach(id: String) {
-        if pairingLink == id { session?.cancel() }
+        if pairingLink == id { attempt?.cancel() }
         nodes.removeValue(forKey: id)?.channel.close()
         devices = devices.filter { $0.place.link != id }
         onChange()
@@ -157,9 +164,9 @@ final class LogitechEngine {
 
     func unpair(_ id: String) async {
         guard let entry = devices.first(where: { $0.id == id }), case let .receiver(link, slot) = entry.place,
-              let node = nodes[link], !pairing.isRunning else { return }
+              let node = nodes[link], let family = node.family, !pairing.isRunning else { return }
         do {
-            try await UnifyingReceiver(channel: node.channel).unpair(slot: slot)
+            try await family.receiver(on: node.channel).unpair(slot: slot)
             reader.forget(id)
             devices = devices.filter { $0.id != id }
             problem = nil
@@ -170,29 +177,66 @@ final class LogitechEngine {
         refresh()
     }
 
-    func pair() async {
-        guard !pairing.isRunning, let (link, node) = nodes.first(where: { $0.value.isReceiver }) else { return }
+    func pair(on link: String) async {
+        guard !pairing.isRunning, let node = nodes[link], let family = node.family else { return }
         pairing = .opening
         pairingLink = link
-        let session = PairingSession(receiver: UnifyingReceiver(channel: node.channel))
-        self.session = session
-        let outcome = await session.run { [weak self] in
-            self?.pairing = .searching(until: Date().addingTimeInterval(Double(UnifyingReceiver.pairingSeconds)))
+        pairing = switch family {
+        case .unifying: await pairUnifying(node.channel)
+        case .bolt: await pairBolt(node.channel)
         }
-        self.session = nil
-        pairingLink = nil
-        pairing = switch outcome {
-        case .paired: .paired
-        case .failed(.cancelled): .idle
-        case let .failed(failure): .failed(Self.message(for: failure))
-        case .opening, .searching: .idle
-        }
+        attempt = nil
         onChange()
         refresh()
     }
 
+    /// Bolt: pairs one of the devices found.
+    func pick(_ device: BoltDevice) {
+        (attempt as? BoltPairingSession)?.pick(device)
+    }
+
+    private func pairUnifying(_ channel: HIDPPChannel) async -> PairingStatus {
+        let session = PairingSession(receiver: UnifyingReceiver(channel: channel))
+        attempt = session
+        let outcome = await session.run { [weak self] in
+            self?.pairing = .searching(until: Date().addingTimeInterval(Double(UnifyingReceiver.pairingSeconds)))
+        }
+        return switch outcome {
+        case .paired: .paired
+        case let .failed(failure): Self.status(after: failure)
+        case .opening, .searching: .idle
+        }
+    }
+
+    private func pairBolt(_ channel: HIDPPChannel) async -> PairingStatus {
+        let session = BoltPairingSession(receiver: BoltReceiver(channel: channel))
+        attempt = session
+        var until: Date?
+        let outcome = await session.run { [weak self] phase in
+            switch phase {
+            case let .discovering(found):
+                let end = until ?? Date().addingTimeInterval(Double(BoltReceiver.discoverySeconds))
+                until = end
+                self?.pairing = .discovering(found, until: end)
+            case let .pairing(device, passkey):
+                self?.pairing = .confirming(device, passkey)
+            case .paired, .failed:
+                break
+            }
+        }
+        return switch outcome {
+        case .paired: .paired
+        case let .failed(failure): Self.status(after: failure)
+        case .discovering, .pairing: .idle
+        }
+    }
+
+    private static func status(after failure: PairingMachine.Failure) -> PairingStatus {
+        failure == .cancelled ? .idle : .failed(message(for: failure))
+    }
+
     func cancelPairing() {
-        session?.cancel()
+        attempt?.cancel()
     }
 
     /// Gives back what was changed on the devices, without waiting for replies, and lets them go.
@@ -201,13 +245,13 @@ final class LogitechEngine {
         [delayed, polling, refreshing].forEach { $0?.cancel() }
         let channels = nodes.mapValues(\.channel)
         var last = reader.restoreRequests(on: channels)
-        for (id, node) in nodes where node.isReceiver {
-            let receiver = UnifyingReceiver(channel: node.channel)
+        for (id, node) in nodes {
+            guard let receiver = node.family?.receiver(on: node.channel) else { continue }
             var found = node.flagsFound
-            if pairingLink == id {
-                last.append((node.channel, receiver.closeLockRequest))
-                // The session restores them too late: the channel closes before it runs again.
-                found = found ?? session?.flagsFound
+            if pairingLink == id, let attempt {
+                last.append((node.channel, attempt.abandonRequest))
+                // The attempt restores them too late: the channel closes before it runs again.
+                found = found ?? attempt.flagsFound
             }
             if let found { last.append((node.channel, receiver.notificationFlagsRequest(found))) }
         }
@@ -223,7 +267,7 @@ final class LogitechEngine {
     static func message(for failure: PairingMachine.Failure) -> String {
         switch failure {
         case .lockNotOpened: "The receiver did not start listening."
-        case .timedOut: "No new device appeared in time."
+        case .timedOut: "No device was paired in time."
         case .notSupported: "The receiver does not support that device."
         case .receiverFull: "The receiver is full. Remove a device first."
         case let .receiver(code): "The receiver reported error \(code)."
@@ -238,10 +282,10 @@ final class LogitechEngine {
         var found: [LogiDevice] = []
         for (id, node) in nodes.sorted(by: { $0.key < $1.key }) {
             do {
-                if node.isReceiver {
-                    try await listen(on: id)
+                if let receiver = node.family?.receiver(on: node.channel) {
+                    try await listen(to: receiver, on: id)
                     found += try await reader.receiverDevices(
-                        on: node.channel, link: id, keepRatchet: settings.keepRatchet
+                        of: receiver, link: id, keepRatchet: settings.keepRatchet
                     )
                 } else if let device = try await reader.directDevice(
                     on: node.channel, link: id, keepRatchet: settings.keepRatchet
@@ -260,17 +304,15 @@ final class LogitechEngine {
     }
 
     /// The receiver only announces reconnects while its wireless notifications are on.
-    private func listen(on id: String) async throws {
-        guard let node = nodes[id] else { return }
-        let receiver = UnifyingReceiver(channel: node.channel)
+    private func listen(to receiver: any LogitechReceiver, on id: String) async throws {
         let flags = try await receiver.notificationFlags()
-        guard flags & UnifyingReceiver.wireless == 0, !isStopped else { return }
+        guard flags & ReceiverFlags.wireless == 0, !isStopped else { return }
         nodes[id]?.flagsFound = flags
-        try await receiver.setNotificationFlags(flags | UnifyingReceiver.wireless)
+        try await receiver.setNotificationFlags(flags | ReceiverFlags.wireless)
     }
 
     private func received(_ report: HIDPPReport, on link: String) {
-        let back = if nodes[link]?.isReceiver == true, case .connection(_, true)? = ReceiverNotification(report) {
+        let back = if nodes[link]?.family != nil, case .connection(_, true)? = ReceiverNotification(report) {
             true
         } else {
             devices.contains {
