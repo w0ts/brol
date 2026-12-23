@@ -22,7 +22,8 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-26
+    # The w0ts runner on the User's Mac, as for Fades: GitHub's own Macs are often not free.
+    runs-on: ${{ github.repository_owner == 'w0ts' && fromJSON('["self-hosted","macOS"]') || 'macos-26' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -31,11 +32,13 @@ jobs:
 
       - name: Tools
         run: |
-          brew install xcodegen
+          # Someone works on that Mac: half the cores, and the build (not the tests, which are timed) at low priority.
+          echo "JOBS=$(( $(sysctl -n hw.ncpu) / 2 ))" >> "$GITHUB_ENV"
+          command -v xcodegen >/dev/null || brew install xcodegen
           xcodebuild -version
 
       - name: Tests
-        run: swift test
+        run: swift test -j "$JOBS"
 
       - name: Signing keychain
         env:
@@ -43,7 +46,8 @@ jobs:
           MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
         run: Vendor/caps-canaveral/packaging/macos/keychain.sh import >> "$GITHUB_ENV"
 
-      # Xcode signs, so that each extension keeps its own entitlements. A secure timestamp is needed to notarize.
+      # Xcode signs, so that each extension keeps its own entitlements. A secure timestamp is needed to notarize,
+      # and the keychain is named because the Mac has the same certificate in its login keychain.
       - name: Signing identity
         env:
           DEVELOPER_ID_APP: ${{ secrets.DEVELOPER_ID_APP }}
@@ -52,7 +56,7 @@ jobs:
           set -euo pipefail
           [ -n "$DEVELOPER_ID_APP" ] && [ -n "$TEAM" ] || { echo "signing secrets are not set" >&2; exit 1; }
           printf '%s\n' "CODE_SIGN_IDENTITY = $DEVELOPER_ID_APP" "DEVELOPMENT_TEAM = $TEAM" \
-            "OTHER_CODE_SIGN_FLAGS = --timestamp" > Local.xcconfig
+            "OTHER_CODE_SIGN_FLAGS = --timestamp --keychain $CODESIGN_KEYCHAIN" > Local.xcconfig
 
       - name: Build, sign, notarize, package
         env:
@@ -64,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$NOTARY_PASSWORD" ] || { echo "NOTARY_* secrets are not set" >&2; exit 1; }
-          scripts/package.sh
+          nice -n 19 scripts/package.sh
 
       - uses: actions/upload-artifact@v5
         if: github.ref_type != 'tag'

@@ -15,18 +15,23 @@ concurrency:
 jobs:
   # One job, tests first: a failing test stops the run before the app is built.
   build:
-    runs-on: macos-26
+    # Pushes build on the w0ts runner on the User's Mac: GitHub's own Macs are often not free, and a job that gets
+    # none within 15 minutes counts as failed. There it waits its turn instead. Pull requests stay on GitHub's Macs:
+    # the repo is public, and a stranger's code must not run on that machine.
+    runs-on: ${{ github.repository_owner == 'w0ts' && github.event_name == 'push' && fromJSON('["self-hosted","macOS"]') || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
           submodules: true
-      - name: Tests
-        run: swift test
       - name: Tools
         run: |
-          brew install xcodegen
+          # Someone works on that Mac: half the cores, and the build (not the tests, which are timed) at low priority.
+          echo "JOBS=$(( $(sysctl -n hw.ncpu) / 2 ))" >> "$GITHUB_ENV"
+          command -v xcodegen >/dev/null || brew install xcodegen
           xcodebuild -version
+      - name: Tests
+        run: swift test -j "$JOBS"
       # Ad-hoc signed: proves the app builds. Releases come from release.yml.
       - name: Build and package
-        run: scripts/package.sh
+        run: nice -n 19 scripts/package.sh
