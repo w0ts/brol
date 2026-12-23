@@ -17,7 +17,24 @@ enum VoiceMenu {
             onChange: { session.setVolume($0) },
             onRelease: { session.preview.play(percent: $0) })
 
-        return [ActionItem.note(status.title), toggle] + missedItems(session.recentlyMissed) + [volume]
+        return [ActionItem.note(status.title), toggle, callItem(session)] + missedItems(session.recentlyMissed)
+            + [.separator(), volume, .separator()] + replyItems(session)
+    }
+
+    private static func callItem(_ session: VoiceSession) -> NSMenuItem {
+        let item = ActionItem("Mute during calls", state: session.mutesDuringCalls) { session.toggleCallMute() }
+        item.toolTip = "Silent while Teams, Slack, Zoom, FaceTime or a browser uses the mic."
+        return item
+    }
+
+    private static func replyItems(_ session: VoiceSession) -> [NSMenuItem] {
+        let replies = ActionItem("Voice replies", state: ReplySettings.isEnabled) { session.toggleReplies() }
+        replies.toolTip = "After a spoken question, Claude asks \"Reply?\" and takes your dictated answer."
+        let readback = ActionItem("Read back before sending", state: ReplySettings.readsBack) { session.toggleReadback() }
+        readback.indentationLevel = 1
+        // The menu enables every item that has an action.
+        if !ReplySettings.isEnabled { readback.action = nil }
+        return [replies, readback]
     }
 
     /// The sentences not spoken while muted, newest first, with their time.

@@ -22,6 +22,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private var statusItem: NSStatusItem?
+    /// The widest title of any tab, measured each time the menu opens.
+    private var menuTitleWidth: CGFloat = 0
     private var signalSources: [DispatchSourceSignal] = []
     private var appLaunches: NSKeyValueObservation?
     private var permissionRetry = PermissionRetry()
@@ -108,7 +110,9 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let tabbed = registry.modules.filter { registry.isRunning($0) && !$0.menuItems().isEmpty }
+        let sections = registry.modules.filter(registry.isRunning).map { (module: $0, items: $0.menuItems()) }
+        let tabbed = sections.filter { !$0.items.isEmpty }.map(\.module)
+        menuTitleWidth = MenuWidth.widest(of: sections.flatMap(\.items))
         let remembered = UserDefaults.standard.string(forKey: MenuTabs.key)
         if let selected = MenuTabs.selected(among: tabbed.map(\.id), remembered: remembered) {
             let tabs = NSMenuItem()
@@ -149,6 +153,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
             submenu.addItem(toggle)
         }
         let parent = NSMenuItem(title: "Modules", action: nil, keyEquivalent: "")
+        parent.attributedTitle = MenuWidth.reserving(menuTitleWidth, after: parent.title)
         parent.submenu = submenu
         return parent
     }

@@ -9,7 +9,7 @@ There is no release to download yet: build it from source.
 
 | Module | What it does | Built from |
 |---|---|---|
-| Mic Mute | Global shortcuts that mute the Mac's microphone, in every call app | Brol |
+| Mic Mute | One shortcut for the Mac's microphone, in every call app: tap to mute, hold to talk | Brol |
 | Launcher | Type a few letters, open the app | [Caps Canaveral](https://github.com/w0ts/caps-canaveral) |
 | Claude Voice | Claude's spoken alerts: mute, volume and voice replies | [Claude Voice](https://github.com/w0ts/claude-code-voice) |
 | Widgets | Wind, tides, webcams and Claude usage | [My Widgets](https://github.com/w0ts/MyWidgets) |

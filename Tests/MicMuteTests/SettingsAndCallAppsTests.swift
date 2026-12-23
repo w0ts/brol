@@ -2,11 +2,9 @@ import Testing
 @testable import MicMute
 
 struct HotKeySpecTests {
-    @Test func defaultsAreTheMuteemShortcuts() {
-        #expect(HotKeySpec.defaultToggle == HotKeySpec(keyCode: 46, modifiers: 4096))
-        #expect(HotKeySpec.defaultPushToTalk == HotKeySpec(keyCode: 50, modifiers: 6144))
-        #expect(HotKeySpec.defaultToggle.label == "⌃M")
-        #expect(HotKeySpec.defaultPushToTalk.label == "⌃⌥`")
+    @Test func theDefaultIsCommandSection() {
+        #expect(HotKeySpec.standard == HotKeySpec(keyCode: 10, modifiers: HotKeySpec.command))
+        #expect(HotKeySpec.standard.label == "⌘§")
     }
 
     @Test func readsAStoredShortcut() {

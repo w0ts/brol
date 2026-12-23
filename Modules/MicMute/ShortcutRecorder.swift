@@ -7,15 +7,15 @@ import Observation
 final class ShortcutRecorder {
     private static let escapeKey: UInt16 = 53
 
-    private(set) var recording: MicShortcut?
+    private(set) var isRecording = false
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var resignObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var finished: (HotKeySpec?) -> Void = { _ in }
 
     /// `finished` gets nil when cancelled.
-    func start(_ action: MicShortcut, finished: @escaping (HotKeySpec?) -> Void) {
+    func start(finished: @escaping (HotKeySpec?) -> Void) {
         cancel()
-        recording = action
+        isRecording = true
         self.finished = finished
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
             let isKey = event.type == .keyDown
@@ -54,8 +54,8 @@ final class ShortcutRecorder {
     }
 
     private func finish(_ spec: HotKeySpec?) {
-        guard recording != nil else { return }
-        recording = nil
+        guard isRecording else { return }
+        isRecording = false
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }

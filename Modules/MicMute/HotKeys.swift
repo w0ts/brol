@@ -8,28 +8,24 @@ struct HotKeyError: LocalizedError {
     var errorDescription: String? { "cannot register the shortcut \(spec.label) (status \(status))" }
 }
 
-/// Carbon global shortcuts, with press and release. Needs no permission.
+/// A Carbon global shortcut, with press and release. Needs no permission.
 @MainActor
 final class HotKeys {
     nonisolated private static let signature: OSType = 0x4272_4D63  // "BrMc"
 
     private var handler: EventHandlerRef?
-    private var keys: [EventHotKeyRef] = []
-    private var actions: [UInt32: @MainActor (_ pressed: Bool) -> Void] = [:]
+    private var key: EventHotKeyRef?
+    private var action: (@MainActor (_ pressed: Bool, _ time: Double) -> Void)?
 
-    /// Registers every shortcut or none.
-    func register(_ shortcuts: [(HotKeySpec, @MainActor (Bool) -> Void)]) throws {
+    /// `action` gets the time of the event itself, in seconds, whenever it is delivered.
+    func register(_ spec: HotKeySpec, action: @escaping @MainActor (_ pressed: Bool, _ time: Double) -> Void) throws {
         unregister()
         do {
-            try installHandler(for: shortcuts[0].0)
-            for (index, (spec, action)) in shortcuts.enumerated() {
-                let id = EventHotKeyID(signature: Self.signature, id: UInt32(index))
-                var key: EventHotKeyRef?
-                let status = RegisterEventHotKey(spec.keyCode, spec.modifiers, id, GetApplicationEventTarget(), 0, &key)
-                guard status == noErr, let key else { throw HotKeyError(spec: spec, status: status) }
-                keys.append(key)
-                actions[id.id] = action
-            }
+            try installHandler(for: spec)
+            let id = EventHotKeyID(signature: Self.signature, id: 0)
+            let status = RegisterEventHotKey(spec.keyCode, spec.modifiers, id, GetApplicationEventTarget(), 0, &key)
+            guard status == noErr, key != nil else { throw HotKeyError(spec: spec, status: status) }
+            self.action = action
         } catch {
             unregister()
             throw error
@@ -37,9 +33,9 @@ final class HotKeys {
     }
 
     func unregister() {
-        keys.forEach { UnregisterEventHotKey($0) }
-        keys = []
-        actions = [:]
+        if let key { UnregisterEventHotKey(key) }
+        key = nil
+        action = nil
         if let handler { RemoveEventHandler(handler) }
         handler = nil
     }
@@ -59,13 +55,13 @@ final class HotKeys {
                 return OSStatus(eventNotHandledErr)
             }
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
-            let index = id.id
+            let time = GetEventTime(event)
             let address = UInt(bitPattern: context)
             return MainActor.assumeIsolated {
                 guard let pointer = UnsafeRawPointer(bitPattern: address) else { return OSStatus(eventNotHandledErr) }
                 let owner = Unmanaged<HotKeys>.fromOpaque(pointer).takeUnretainedValue()
-                guard let action = owner.actions[index] else { return OSStatus(eventNotHandledErr) }
-                action(pressed)
+                guard let action = owner.action else { return OSStatus(eventNotHandledErr) }
+                action(pressed, time)
                 return noErr
             }
         }

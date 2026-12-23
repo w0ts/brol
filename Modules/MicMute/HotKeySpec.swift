@@ -5,9 +5,8 @@ struct HotKeySpec: Equatable, Sendable {
     static let option: UInt32 = 2048
     static let control: UInt32 = 4096
 
-    /// The shortcuts Muteem had on this Mac: ⌃M and ⌃⌥`.
-    static let defaultToggle = HotKeySpec(keyCode: 46, modifiers: control)
-    static let defaultPushToTalk = HotKeySpec(keyCode: 50, modifiers: control | option)
+    /// ⌘§: tap to mute and unmute, hold to talk.
+    static let standard = HotKeySpec(keyCode: 10, modifiers: command)
 
     let keyCode: UInt32
     let modifiers: UInt32

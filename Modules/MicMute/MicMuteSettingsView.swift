@@ -4,7 +4,7 @@ struct MicMuteSettingsView: View {
     let module: MicMuteModule
     @State private var recorder = ShortcutRecorder()
     @State private var problem: String?
-    /// Bumped after a change, to read the stored shortcuts again at once.
+    /// Bumped after a change, to read the stored shortcut again at once.
     @State private var revision = 0
 
     var body: some View {
@@ -16,8 +16,8 @@ struct MicMuteSettingsView: View {
 
     private func form(at _: Date, revision _: Int) -> some View {
         Form {
-            Section("Shortcuts") {
-                ForEach(MicShortcut.allCases, id: \.self, content: row)
+            Section("Shortcut") {
+                row
                 if let problem {
                     Text(problem).foregroundStyle(.orange)
                 }
@@ -37,40 +37,35 @@ struct MicMuteSettingsView: View {
         return apps.isEmpty ? "None" : apps.joined(separator: ", ")
     }
 
-    private func row(_ action: MicShortcut) -> some View {
-        LabeledContent(action.title) {
+    private var row: some View {
+        LabeledContent {
             HStack {
-                Button(recorder.recording == action ? "Type a shortcut…" : module.shortcut(for: action).label) {
-                    record(action)
-                }
-                .frame(minWidth: 130, alignment: .trailing)
-                Button("Default") { store(nil, for: action) }
-                    .disabled(module.shortcut(for: action) == action.fallback)
+                Button(recorder.isRecording ? "Type a shortcut…" : module.shortcut.label, action: record)
+                    .frame(minWidth: 130, alignment: .trailing)
+                Button("Default") { store(nil) }
+                    .disabled(module.shortcut == .standard)
             }
+        } label: {
+            Text("Mute and talk")
+            Text("Tap to mute or unmute. While muted, hold to talk.")
         }
     }
 
-    private func record(_ action: MicShortcut) {
+    private func record() {
         problem = nil
-        // First: cancelling a recording under way registers the shortcuts again.
+        // First: cancelling a recording under way registers the shortcut again.
         recorder.cancel()
-        module.suspendShortcuts()
-        recorder.start(action) { spec in
-            if let spec {
-                store(spec, for: action)
-            }
-            module.resumeShortcuts()
+        module.suspendShortcut()
+        recorder.start { spec in
+            if let spec { store(spec) }
+            module.resumeShortcut()
         }
     }
 
-    private func store(_ spec: HotKeySpec?, for action: MicShortcut) {
+    private func store(_ spec: HotKeySpec?) {
         problem = nil
-        guard (spec ?? action.fallback) != module.shortcut(for: action.other) else {
-            problem = "That shortcut is already used by “\(action.other.title)”."
-            return
-        }
         do {
-            try module.setShortcut(spec, for: action)
+            try module.setShortcut(spec)
         } catch {
             problem = error.localizedDescription
         }

@@ -20,7 +20,7 @@ Nothing here has been run yet: tests and builds only.
 
 | Module | Try |
 |---|---|
-| Mic Mute | Ctrl+M in a Teams call; hold Ctrl+Option+` to talk. Ask the others if they hear you. |
+| Mic Mute | ⌘§ in a Teams call mutes and unmutes; while muted, hold ⌘§ to talk. Ask the others if they hear you. |
 | Launcher | Caps Lock, type an app name, Return. Switch the module off: Caps Lock works normally again. |
 | Claude Voice | A spoken alert; the Control Center toggle; a voice reply. |
 | Widgets | Add the Brol widgets (placed My Widgets ones do not move over). |
@@ -35,7 +35,7 @@ Clipboard ignore list); each pane fits (Windows has four tabs, Clipboard five); 
 in its pane; recording a Mic Mute shortcut (Esc cancels), and that the new one works and survives a restart;
 ⌘, in the clipboard popup opens the Clipboard pane; Open at Login is now under General.
 
-With Windows on, check Ctrl+M, Caps Lock and the clipboard key still work.
+With Windows on, check ⌘§, Caps Lock and the clipboard key still work.
 
 ## Going back
 

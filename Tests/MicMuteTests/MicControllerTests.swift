@@ -171,6 +171,51 @@ struct MicControllerTests {
         #expect(system.levels["built"]?.mute == true)
     }
 
+    @Test func aTapMutesAndTheNextOneUnmutes() {
+        let system = FakeAudioInput([(device("built", isDefault: true), withMute())])
+        let mic = controller(system)
+        mic.shortcut(pressed: true, at: 10)
+        #expect(mic.status == .muted)
+        mic.shortcut(pressed: false, at: 10.1)
+        #expect(mic.status == .muted)
+        mic.shortcut(pressed: true, at: 20)
+        #expect(system.levels["built"]?.mute == false)
+        mic.shortcut(pressed: false, at: 20.1)
+        #expect(mic.status == .live)
+    }
+
+    @Test func holdingWhileMutedTalksUntilTheRelease() {
+        let system = FakeAudioInput([(device("built", isDefault: true), withMute())])
+        let mic = controller(system)
+        mic.toggle()
+        mic.shortcut(pressed: true, at: 10)
+        #expect(mic.status == .talking)
+        #expect(system.levels["built"]?.mute == false)
+        mic.shortcut(pressed: false, at: 10 + MicController.holdTime)
+        #expect(mic.status == .muted)
+        #expect(system.levels["built"]?.mute == true)
+    }
+
+    @Test func holdingWhileLiveMutesAtOnceAndStaysMuted() {
+        let system = FakeAudioInput([(device("built", isDefault: true), withMute())])
+        let mic = controller(system)
+        mic.shortcut(pressed: true, at: 10)
+        #expect(system.levels["built"]?.mute == true)
+        mic.shortcut(pressed: false, at: 15)
+        #expect(mic.status == .muted)
+    }
+
+    @Test func aLostReleaseIsMadeUpForByTheNextHold() {
+        let system = FakeAudioInput([(device("built", isDefault: true), withMute())])
+        let mic = controller(system)
+        mic.toggle()
+        mic.shortcut(pressed: true, at: 10)
+        mic.shortcut(pressed: true, at: 20)
+        #expect(mic.status == .talking)
+        mic.shortcut(pressed: false, at: 25)
+        #expect(mic.status == .muted)
+    }
+
     @Test func stopRestoresThePreviousState() {
         let system = FakeAudioInput([
             (device("built", isDefault: true), withMute()),

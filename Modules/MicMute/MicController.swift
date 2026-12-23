@@ -4,6 +4,10 @@ final class MicController {
     private let store: any MicStateStore
     private var state = MicState()
     private var talking = false
+    private var pressedAt = 0.0
+
+    /// Seconds from which a press of the shortcut is a hold and not a tap.
+    static let holdTime = 0.4
 
     init(system: any AudioInputSystem, store: any MicStateStore, report: @escaping (String) -> Void = { _ in }) {
         engine = MicEngine(system: system, report: report)
@@ -58,6 +62,19 @@ final class MicController {
             talking = false
             apply(engine.mute(state))
         }
+    }
+
+    /// One key for both. Live: the press mutes. Silent: the press opens the mic at once, so that no word is lost;
+    /// the release then leaves it open after a tap and mutes it again after a hold. `time` is in seconds.
+    func shortcut(pressed: Bool, at time: Double) {
+        guard pressed else {
+            guard talking else { return }
+            time - pressedAt < Self.holdTime ? toggle() : pushToTalk(held: false)
+            return
+        }
+        pressedAt = time
+        pushToTalk(held: true)
+        if !talking { toggle() }
     }
 
     /// A device came or went, the default changed, or something else touched a mute or a volume.

@@ -12,7 +12,8 @@ struct RecordedShortcutTests {
         let spec = HotKeySpec(recordedKeyCode: 46, cocoaModifiers: command | shift | capsLock)
 
         #expect(spec == HotKeySpec(keyCode: 46, modifiers: HotKeySpec.command | HotKeySpec.shift))
-        #expect(HotKeySpec(recordedKeyCode: 50, cocoaModifiers: control | option) == .defaultPushToTalk)
+        #expect(HotKeySpec(recordedKeyCode: 50, cocoaModifiers: control | option)
+            == HotKeySpec(keyCode: 50, modifiers: HotKeySpec.control | HotKeySpec.option))
     }
 
     @Test func aPlainOrShiftedKeyIsRefused() {
@@ -21,7 +22,7 @@ struct RecordedShortcutTests {
     }
 
     @Test func whatIsStoredIsReadBack() {
-        let spec = HotKeySpec.defaultPushToTalk
+        let spec = HotKeySpec.standard
 
         #expect(HotKeySpec(stored: spec.stored) == spec)
     }
