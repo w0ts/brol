@@ -7,4 +7,13 @@ public enum MenuTabs {
         guard let remembered, ids.contains(remembered) else { return ids.first }
         return remembered
     }
+
+    private static let longestRow = 6
+
+    /// One row while the icons fit comfortably, otherwise two, the first at least as long as the second.
+    public static func rows<Tab>(_ tabs: [Tab]) -> [[Tab]] {
+        guard tabs.count > longestRow else { return tabs.isEmpty ? [] : [tabs] }
+        let half = (tabs.count + 1) / 2
+        return [Array(tabs.prefix(half)), Array(tabs.dropFirst(half))]
+    }
 }

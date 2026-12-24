@@ -6,6 +6,7 @@ public enum ModulePermission: Sendable {
     case inputMonitoring
     case microphone
     case speechRecognition
+    case notifications
 }
 
 /// One tool inside Brol. The shell owns the only menu bar icon; a module never creates its own.

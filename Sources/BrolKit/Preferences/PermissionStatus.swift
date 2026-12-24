@@ -12,6 +12,7 @@ public extension ModulePermission {
         case .inputMonitoring: "Input Monitoring"
         case .microphone: "Microphone"
         case .speechRecognition: "Speech Recognition"
+        case .notifications: "Notifications"
         }
     }
 
@@ -26,6 +27,7 @@ public extension ModulePermission {
         case .inputMonitoring: IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
         case .microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         case .speechRecognition: SFSpeechRecognizer.authorizationStatus() == .authorized
+        case .notifications: NotificationAccess.state == .allowed
         }
     }
 
@@ -35,6 +37,7 @@ public extension ModulePermission {
         switch self {
         case .microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
         case .speechRecognition: SFSpeechRecognizer.authorizationStatus() == .notDetermined
+        case .notifications: NotificationAccess.state == .unasked
         case .accessibility, .inputMonitoring: false
         }
     }
@@ -49,6 +52,8 @@ public extension ModulePermission {
             await withCheckedContinuation { continuation in
                 SFSpeechRecognizer.requestAuthorization { @Sendable _ in continuation.resume() }
             }
+        case .notifications:
+            await NotificationAccess.request()
         case .accessibility, .inputMonitoring:
             break
         }
@@ -56,11 +61,13 @@ public extension ModulePermission {
 
     /// The pane of System Settings where it is granted.
     var settingsURL: URL? {
-        let anchor = switch self {
-        case .accessibility: "Privacy_Accessibility"
-        case .inputMonitoring: "Privacy_ListenEvent"
-        case .microphone: "Privacy_Microphone"
-        case .speechRecognition: "Privacy_SpeechRecognition"
+        let anchor: String
+        switch self {
+        case .accessibility: anchor = "Privacy_Accessibility"
+        case .inputMonitoring: anchor = "Privacy_ListenEvent"
+        case .microphone: anchor = "Privacy_Microphone"
+        case .speechRecognition: anchor = "Privacy_SpeechRecognition"
+        case .notifications: return NotificationAccess.settingsURL
         }
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
     }

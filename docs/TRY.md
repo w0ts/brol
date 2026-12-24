@@ -26,6 +26,7 @@ Nothing here has been run yet: tests and builds only.
 | Widgets | Add the Brol widgets (placed My Widgets ones do not move over). |
 | Windows | Your Rectangle shortcuts and edge snapping. |
 | Clipboard | Your history is there; paste an old item; copy from the password manager: it must not be kept. |
+| Backups | The menu shows sync, Time Machine and servers; a notification for a problem; Back Up Now starts a sync. |
 | Middle Click | Three-finger tap on a link opens one new tab; a three-finger swipe does not click. |
 
 ## Preferences

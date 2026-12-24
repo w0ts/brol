@@ -1,4 +1,5 @@
 import AppKit
+import Backups
 import BrolKit
 import ClaudeVoice
 import Clipboard
@@ -18,7 +19,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     private let registry = ModuleRegistry(modules: [
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
-        LogitechModule(), GesturesModule(),
+        LogitechModule(), GesturesModule(), BackupsModule(),
     ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private let updater = Updater()

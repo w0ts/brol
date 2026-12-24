@@ -59,6 +59,7 @@ public final class PreferencesWindow: NSObject, NSWindowDelegate {
     private func startTimer() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { await NotificationAccess.refresh() }
             MainActor.assumeIsolated { self?.refresh() }
         }
     }
