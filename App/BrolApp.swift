@@ -50,6 +50,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppInstaller.takesOver() { return }
+        if AppInstaller.isInstalled { WidgetKeeper.appLaunched() }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
         menu.delegate = self
@@ -71,6 +73,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
 
     func applicationWillTerminate(_ notification: Notification) {
         registry.stopAll()
+        if AppInstaller.isInstalled { WidgetKeeper.appQuits() }
     }
 
     /// `kill` goes through applicationWillTerminate too, so remaps and event taps are undone.

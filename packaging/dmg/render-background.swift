@@ -1,7 +1,7 @@
-// Draws the disk image window's background: the app on the left, an arrow, Applications on the right, and the
-// Licences folder below. Same look as Caps Canaveral's.
+// Draws the disk image window's background: what to do, over the app and the Licences
+// folder. Same look as Caps Canaveral's.
 // Usage: swift packaging/dmg/render-background.swift <out-dir>   writes background.png and background@2x.png
-// Layout matches make-dmg.sh: a 660 x 500 point image, icons centred at (170, 196), (490, 196) and (330, 390).
+// Layout matches make-dmg.sh: a 660 x 500 point image, icons centred at (330, 196) and (330, 390).
 import AppKit
 
 let args = CommandLine.arguments
@@ -12,7 +12,6 @@ guard args.count == 2 else {
 let outDir = URL(fileURLWithPath: args[1], isDirectory: true)
 let width = 660.0
 let height = 500.0
-let accent = NSColor(red: 232 / 255, green: 70 / 255, blue: 124 / 255, alpha: 1) // #e8467c, as on the site
 
 func render(scale: Int) -> Data {
     let rep = NSBitmapImageRep(
@@ -26,23 +25,6 @@ func render(scale: Int) -> Data {
 
     NSGradient(colors: [NSColor(white: 0.985, alpha: 1), NSColor(white: 0.93, alpha: 1)])!
         .draw(in: NSRect(x: 0, y: 0, width: width, height: height), angle: -90)
-
-    // Arrow between the two icons (y up: 500 - 196 = 304).
-    let y = height - 196
-    let arrow = NSBezierPath()
-    arrow.move(to: NSPoint(x: 262, y: y))
-    arrow.line(to: NSPoint(x: 388, y: y))
-    arrow.lineWidth = 5
-    arrow.lineCapStyle = .round
-    accent.setStroke()
-    arrow.stroke()
-    let head = NSBezierPath()
-    head.move(to: NSPoint(x: 400, y: y))
-    head.line(to: NSPoint(x: 380, y: y + 14))
-    head.line(to: NSPoint(x: 380, y: y - 14))
-    head.close()
-    accent.setFill()
-    head.fill()
 
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = .center
@@ -58,7 +40,7 @@ func render(scale: Int) -> Data {
     ]
     NSAttributedString(string: "Brol", attributes: title)
         .draw(in: NSRect(x: 0, y: height - 62, width: width, height: 28))
-    NSAttributedString(string: "Drag Brol into Applications, then open it from there.", attributes: hint)
+    NSAttributedString(string: "Double-click Brol to install or update it.", attributes: hint)
         .draw(in: NSRect(x: 0, y: height - 88, width: width, height: 20))
 
     NSGraphicsContext.restoreGraphicsState()

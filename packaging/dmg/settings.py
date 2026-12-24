@@ -5,7 +5,7 @@ import os
 folder = defines["folder"]
 background = defines["background"]
 files = [os.path.join(folder, "Brol.app"), os.path.join(folder, "Licences")]
-symlinks = {"Applications": "/Applications"}
+# No Applications folder to drag onto: Brol installs itself when opened (AppInstaller.swift).
 icon = os.path.join(folder, "Brol.app/Contents/Resources/BrolIcon.icns")
 # No hide_extensions: it marks the app in a way that breaks its signature (codesign --strict).
 
@@ -19,4 +19,4 @@ show_status_bar = show_tab_view = show_toolbar = show_pathbar = show_sidebar = F
 icon_size = 112
 text_size = 13
 arrange_by = None
-icon_locations = {"Brol.app": (170, 196), "Applications": (490, 196), "Licences": (330, 390)}
+icon_locations = {"Brol.app": (330, 196), "Licences": (330, 390)}
