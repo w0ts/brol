@@ -8,7 +8,7 @@ import os
 /// The zip is checked against the digest GitHub computed at upload, and the app inside must carry a valid signature
 /// from the running app's Developer ID team: a build signed by anyone else is never installed. The app cannot replace
 /// itself while it runs, so the last step starts a small script and the caller quits: the script waits for this
-/// process to end, swaps the bundle (putting the old one back if the copy fails) and opens the new version.
+/// process to end, swaps the bundle (keeping the old one if the copy fails) and opens the new version.
 enum SelfUpdate {
     struct Failure: LocalizedError {
         let errorDescription: String?
@@ -123,31 +123,61 @@ enum SelfUpdate {
         log.info("update: handed over to \(script.path, privacy: .public)")
     }
 
-    /// Waits for `pid` to end, puts `staged` in place of `target` (the old bundle aside, restored if the copy fails),
-    /// reopens it, and removes the work folder.
-    static func handOverScript(pid: Int32, staged: URL, target: URL, work: URL, opener: String = "/usr/bin/open") -> String {
-        func q(_ url: URL) -> String { "'" + url.path.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-        let old = target.deletingLastPathComponent().appendingPathComponent(target.lastPathComponent + ".previous")
+    /// Where macOS keeps the tool that records an app and its extensions.
+    static let registrar = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+    /// Waits for `pid` to end, puts `staged` in place of `target`, reopens it, and removes the work folder.
+    ///
+    /// macOS deletes the widgets the user has placed when their extension is gone for 20 seconds, and it can lose the
+    /// extension when it meets a half-copied app. So the copy is finished under another name and renamed into place,
+    /// and the extensions are added by hand: registering the app alone left them out in about 1 of 10 installs. macOS
+    /// can still drop one a moment later, so they are watched for a while.
+    /// Extensions of the old version still running are ended, or macOS refuses what they draw.
+    static func handOverScript(
+        pid: Int32, staged: URL, target: URL, work: URL, opener: String = "/usr/bin/open", registrar: String = registrar
+    ) -> String {
+        func q(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let folder = target.deletingLastPathComponent()
+        let new = q(folder.appendingPathComponent(".\(target.lastPathComponent).new").path)
+        let old = q(folder.appendingPathComponent(target.lastPathComponent + ".previous").path)
+        let app = q(target.path)
+        let running = q("^" + NSRegularExpression.escapedPattern(for: target.path) + "/Contents/PlugIns/")
         return """
         #!/bin/sh
         # Brol update: started by the app as it quit.
+        add_extensions() {
+          for extension in \(app)/Contents/PlugIns/*.appex; do
+            [ -d "$extension" ] || continue
+            pluginkit -m -v | grep -qF "$extension" && continue
+            echo "adding $extension"
+            pluginkit -a "$extension"
+          done
+        }
         date
         while kill -0 \(pid) 2>/dev/null; do sleep 0.5; done
-        rm -rf \(q(old))
-        if mv \(q(target)) \(q(old)); then
-          if ditto \(q(staged)) \(q(target)); then
-            rm -rf \(q(old))
-            echo "updated \(target.path)"
-          else
-            echo "copy failed, putting the old version back"
-            rm -rf \(q(target))
-            mv \(q(old)) \(q(target))
-          fi
-        else
+        rm -rf \(new) \(old)
+        if ! ditto \(q(staged.path)) \(new); then
+          echo "copy failed, keeping the old version"
+          rm -rf \(new)
+        elif ! mv \(app) \(old); then
           echo "could not move the old version aside"
+          rm -rf \(new)
+        elif ! mv \(new) \(app); then
+          echo "could not move the new version in, putting the old one back"
+          mv \(old) \(app)
+          rm -rf \(new)
+        else
+          rm -rf \(old)
+          pkill -f \(running)
+          \(q(registrar)) -f \(app)
+          add_extensions
+          echo "updated"
         fi
-        \(opener) \(q(target))
-        rm -rf \(q(work))
+        \(q(opener)) \(app)
+        if [ -n "$(ls -d \(app)/Contents/PlugIns/*.appex 2>/dev/null)" ]; then
+          for second in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 1; add_extensions; done
+        fi
+        rm -rf \(q(work.path))
 
         """
     }

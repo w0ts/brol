@@ -17,5 +17,6 @@ One macOS menu bar app (macOS 26) holding several tools as modules. Plan: `docs/
 
     swift test          # logic tests
     ./build.sh          # Brol.app under build/
+    scripts/install.sh  # puts it in /Applications and keeps the placed widgets; never copy it there by hand
 
 Signing: copy an identity into the git-ignored `Local.xcconfig` (see `Signing.xcconfig`).
