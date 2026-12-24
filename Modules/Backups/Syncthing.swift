@@ -6,10 +6,12 @@ struct Syncthing: Sendable {
     private let key: String
     /// Folder ids by path.
     private let ids: [String: [String]]
+    /// Folders that should be working: a paused one was paused on purpose.
+    private let active: [(id: String, name: String)]
 
     /// The key is only read when it is used, and goes nowhere else.
     init(config path: String) throws {
-        let document = try XMLDocument(contentsOf: URL(fileURLWithPath: path))
+        let document = try XMLDocument(contentsOf: URL(fileURLWithPath: path.expandingTilde))
         func text(_ xpath: String) throws -> String? { try document.nodes(forXPath: xpath).first?.stringValue }
         guard let key = try text("/configuration/gui/apikey"), let address = try text("/configuration/gui/address"),
               let port = address.split(separator: ":").last.flatMap({ Int($0) }) else {
@@ -23,6 +25,45 @@ struct Syncthing: Sendable {
             Self.standard(folder.attribute(forName: "path")?.stringValue ?? "")
         }
         .mapValues { $0.compactMap { $0.attribute(forName: "id")?.stringValue } }
+        active = folders.compactMap { folder in
+            guard let id = folder.attribute(forName: "id")?.stringValue,
+                  folder.elements(forName: "paused").first?.stringValue != "true" else { return nil }
+            let path = folder.attribute(forName: "path")?.stringValue ?? id
+            return (id, (Self.standard(path) as NSString).abbreviatingWithTildeInPath)
+        }
+    }
+
+    /// One line for all folders. A folder that stopped copies nothing any more, and Syncthing only says so in its own page.
+    static func finding(config: String) async -> Finding {
+        func made(_ level: Finding.Level, _ detail: String, _ kind: String = "") -> Finding {
+            Finding(id: "syncthing", name: "Syncthing", level: level, detail: detail, kind: kind)
+        }
+        struct Status: Decodable {
+            let state: String
+            let error: String?
+        }
+        do {
+            let syncthing = try Syncthing(config: config)
+            var stopped: [(name: String, why: String)] = []
+            for folder in syncthing.active {
+                let data = try await syncthing.call("GET", "status", ["folder": folder.id])
+                let status = try JSONDecoder().decode(Status.self, from: data)
+                if status.state == "error" { stopped.append((folder.name, explained(status.error ?? "unknown error"))) }
+            }
+            let count = syncthing.active.count
+            guard let first = stopped.first else { return made(.good, "\(count) \(count == 1 ? "folder" : "folders")") }
+            let which = stopped.count == 1 ? first.name : "\(stopped.count) of \(count) folders"
+            return made(.problem, "\(which) stopped: \(first.why)", "stopped")
+        } catch let error as URLError where error.code == .cannotConnectToHost {
+            return made(.problem, "not running", "off")
+        } catch { return made(.problem, error.localizedDescription, "error") }
+    }
+
+    /// Its most likely error, without the paths.
+    static func explained(_ error: String) -> String {
+        guard error.contains("insufficient space"), let match = error.firstMatch(of: /current ([\d.]+) ?% < required ([\d.]+) ?%/)
+        else { return error.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return "disk too full, \(match.1) % free and it needs \(match.2) %"
     }
 
     private static func standard(_ path: String) -> String {
@@ -78,7 +119,7 @@ struct Syncthing: Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             let why = String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            throw ExcludeError.syncthing(why.isEmpty ? "error \(status)" : why)
+            throw ExcludeError.syncthing(why.isEmpty ? "error \(status)" : Self.explained(why))
         }
         return data
     }

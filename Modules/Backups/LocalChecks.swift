@@ -16,6 +16,7 @@ struct LocalChecks: Equatable, Sendable {
         var checks = LocalChecks()
         if !config.sync.log.isEmpty { checks.addSync(config.sync, now) }
         if config.timeMachine { checks.addTimeMachine(now) }
+        if !config.syncthing.isEmpty { checks.findings.append(await Syncthing.finding(config: config.syncthing)) }
         if !config.auditSettings.isEmpty {
             checks.gaps = try? await ExcludeFixer(settingsFile: config.auditSettings).openGaps()
         }

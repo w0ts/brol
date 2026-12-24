@@ -7,6 +7,17 @@ struct ExcludesSection: View {
     @State private var deleting: OldCopies?
 
     var body: some View {
+        // First, so that the reason is next to the button that did not work.
+        if model.isBusy || !model.problems.isEmpty {
+            Section {
+                if model.isBusy { ProgressView("Working…").controlSize(.small) }
+                ForEach(model.problems, id: \.self) { problem in
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            } header: {
+                if !model.problems.isEmpty { Text("That did not work") }
+            }
+        }
         if !model.gaps.isEmpty {
             Section {
                 ForEach(model.gaps) { row($0) }
@@ -40,12 +51,6 @@ struct ExcludesSection: View {
             } message: { old in
                 Text(old.replicas.map { "\($0.name): \($0.path)/\(old.folder.relative)" }.joined(separator: "\n\n")
                     + "\n\nThe folder on this Mac stays.")
-            }
-        }
-        if model.isBusy || !model.problems.isEmpty {
-            Section {
-                if model.isBusy { ProgressView().controlSize(.small) }
-                ForEach(model.problems, id: \.self) { Text("⚠︎ \($0)").foregroundStyle(.orange) }
             }
         }
     }

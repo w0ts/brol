@@ -16,6 +16,7 @@ struct BackupsSettingsView: View {
             ExcludesSection(model: engine.excludes)
             Section("This Mac") {
                 Toggle("Check Time Machine", isOn: $draft.timeMachine)
+                TextField("Syncthing settings", text: $draft.syncthing, prompt: Text("its config.xml, to check it"))
                 TextField("Sync log", text: $draft.sync.log, prompt: Text("~/path/to/backup.log"))
                 TextField("Sync job (launchd label)", text: $draft.sync.job, prompt: Text("for Back Up Now"))
                 Stepper(

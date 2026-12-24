@@ -85,6 +85,13 @@ struct ExcludeRulesTests {
         #expect(!["/a!", "(?d)/a", "*.tmp"].contains(where: Syncthing.isException))
     }
 
+    @Test func aFullDiskIsExplained() async {
+        let error = "insufficient space on disk for database (/Users/me/index-v2): current 6.77 % < required 10 %\n"
+        #expect(Syncthing.explained(error) == "disk too full, 6.77 % free and it needs 10 %")
+        #expect(Syncthing.explained("folder path missing") == "folder path missing")
+        #expect(await Syncthing.finding(config: "/nowhere/config.xml").level == .problem)
+    }
+
     @Test func linksAndWindowsLineEndsWork() throws {
         let folder = try scratch()
         defer { try? FileManager.default.removeItem(at: folder) }

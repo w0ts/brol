@@ -56,6 +56,8 @@ struct BackupsConfig: Codable, Equatable, Sendable {
 
     var sync = Sync()
     var timeMachine = true
+    /// Syncthing's config.xml on this Mac. Empty: not checked.
+    var syncthing = ""
     var servers: [Server] = []
     /// Run on every server. Each line it prints is a problem, except those starting with ✓.
     var serverCommand = ""
@@ -73,6 +75,7 @@ struct BackupsConfig: Codable, Equatable, Sendable {
         let initial = BackupsConfig()
         sync = try box.decodeIfPresent(Sync.self, forKey: .sync) ?? initial.sync
         timeMachine = try box.decodeIfPresent(Bool.self, forKey: .timeMachine) ?? initial.timeMachine
+        syncthing = try box.decodeIfPresent(String.self, forKey: .syncthing) ?? initial.syncthing
         servers = try box.decodeIfPresent([Server].self, forKey: .servers) ?? initial.servers
         serverCommand = try box.decodeIfPresent(String.self, forKey: .serverCommand) ?? initial.serverCommand
         auditSummary = try box.decodeIfPresent(String.self, forKey: .auditSummary) ?? initial.auditSummary
