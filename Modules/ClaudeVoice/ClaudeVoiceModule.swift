@@ -11,7 +11,7 @@ public final class ClaudeVoiceModule: BrolModule {
     public var onChange: () -> Void = {}
     public let symbol = "speaker.wave.2.bubble"
     public let summary = "Claude's spoken alerts: mute, volume and voice replies."
-    public let permissions: [ModulePermission] = [.microphone, .speechRecognition]
+    public let permissions: [ModulePermission] = [.microphone, .speechRecognition, .notifications]
 
     static let standaloneID = "io.github.hdavid.claude-code-voice"
 

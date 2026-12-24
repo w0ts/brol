@@ -26,7 +26,8 @@ tool that also removes its container removes the history.
 ## What differs from Maccy
 
 Not compiled: `MaccyApp.swift`, `AppDelegate.swift` (replaced by `Shim/AppDelegate.swift`, so no status item and
-no data migrations), `SoftwareUpdater.swift`, `AppStoreReview.swift`, `GlobalHotKey.swift` (unused upstream too)
+no data migrations), `SoftwareUpdater.swift`, `AppStoreReview.swift`, `GlobalHotKey.swift` (unused upstream too),
+`Notifier.swift` (replaced by `Shim/Notifier.swift`: no banner with the text just picked)
 and `Intents/` (no Shortcuts app actions). Settings about Maccy's menu bar icon have no effect, and the "menu bar
 icon" popup position opens at the pointer.
 

@@ -64,7 +64,7 @@ let maccyPackages: [(url: String, version: Version, product: String, package: St
 
 /// Upstream files Brol replaces or does not ship; its resources go into the app bundle (project.yml).
 let maccyExcluded = [
-    "MaccyApp.swift", "AppDelegate.swift", "SoftwareUpdater.swift", "AppStoreReview.swift", "GlobalHotKey.swift", "Intents",
+    "MaccyApp.swift", "AppDelegate.swift", "SoftwareUpdater.swift", "AppStoreReview.swift", "GlobalHotKey.swift", "Notifier.swift", "Intents",
     "Info.plist", "Maccy.entitlements", "AppIcon.icon", "Assets.xcassets", "Sounds",
     "History.xcdatamodeld", "Storage.xcdatamodeld",
 ]
