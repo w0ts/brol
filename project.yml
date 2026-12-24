@@ -78,6 +78,8 @@ targets:
             UTTypeConformsTo: [public.json]
             UTTypeTagSpecification:
               public.filename-extension: [mywidgets]
+        NSAppTransportSecurity:            # Backups asks the Syncthing on this Mac
+          NSAllowsLocalNetworking: true
         NSMicrophoneUsageDescription: Claude Voice listens only after it asks "Reply?", to take your spoken answer to Claude.
         NSSpeechRecognitionUsageDescription: Your spoken answer is turned into text on this Mac and sent to the Claude session that asked.
     # Hardened runtime: the microphone needs its entitlement, or the input stays silent.

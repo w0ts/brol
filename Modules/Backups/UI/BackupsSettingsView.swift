@@ -13,6 +13,7 @@ struct BackupsSettingsView: View {
 
     var body: some View {
         Form {
+            ExcludesSection(model: engine.excludes)
             Section("This Mac") {
                 Toggle("Check Time Machine", isOn: $draft.timeMachine)
                 TextField("Sync log", text: $draft.sync.log, prompt: Text("~/path/to/backup.log"))
@@ -22,6 +23,7 @@ struct BackupsSettingsView: View {
                     value: $draft.sync.maxAgeHours, in: Self.ages, step: 6
                 )
                 TextField("Excludes audit summary", text: $draft.auditSummary, prompt: Text("optional"))
+                TextField("Excludes audit settings", text: $draft.auditSettings, prompt: Text("optional, to fix what it finds"))
             }
             Section {
                 ForEach($draft.servers) { $server in row($server) }

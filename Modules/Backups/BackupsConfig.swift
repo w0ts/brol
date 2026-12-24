@@ -61,6 +61,8 @@ struct BackupsConfig: Codable, Equatable, Sendable {
     var serverCommand = ""
     /// One-line summary written by an audit of the backup's excludes ("gaps=1 … report=/path").
     var auditSummary = ""
+    /// The audit's own settings file; with it Brol can fix what the audit found.
+    var auditSettings = ""
     var metrics = Metrics()
 
     init() {}
@@ -74,6 +76,7 @@ struct BackupsConfig: Codable, Equatable, Sendable {
         servers = try box.decodeIfPresent([Server].self, forKey: .servers) ?? initial.servers
         serverCommand = try box.decodeIfPresent(String.self, forKey: .serverCommand) ?? initial.serverCommand
         auditSummary = try box.decodeIfPresent(String.self, forKey: .auditSummary) ?? initial.auditSummary
+        auditSettings = try box.decodeIfPresent(String.self, forKey: .auditSettings) ?? initial.auditSettings
         metrics = try box.decodeIfPresent(Metrics.self, forKey: .metrics) ?? initial.metrics
     }
 

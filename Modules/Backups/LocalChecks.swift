@@ -5,6 +5,8 @@ struct LocalChecks: Equatable, Sendable {
     var findings: [Finding] = []
     var sync: SyncState?
     var auditReport: String?
+    /// nil: not known, or nothing to fix them with.
+    var gaps: [ExcludeGap]?
     /// macOS keeps Time Machine's record from apps without Full Disk Access.
     var needsDiskAccess = false
 
@@ -14,6 +16,9 @@ struct LocalChecks: Equatable, Sendable {
         var checks = LocalChecks()
         if !config.sync.log.isEmpty { checks.addSync(config.sync, now) }
         if config.timeMachine { checks.addTimeMachine(now) }
+        if !config.auditSettings.isEmpty {
+            checks.gaps = try? await ExcludeFixer(settingsFile: config.auditSettings).openGaps()
+        }
         if !config.auditSummary.isEmpty { checks.addAudit(config.auditSummary, now) }
         return checks
     }
@@ -51,7 +56,7 @@ struct LocalChecks: Equatable, Sendable {
             return
         }
         auditReport = audit.report
-        findings.append(audit.finding(now: now))
+        findings.append(audit.finding(now: now, open: gaps))
     }
 }
 

@@ -226,9 +226,10 @@ struct ConfigAndAuditTests {
         let summary = "2026-12-21 09:41 gaps=1 rclone=0 review=7 report=/tmp/latest.md\n"
         let audit = try #require(ExcludeAudit(summary: summary, written: now))
         #expect(audit.report == "/tmp/latest.md")
-        #expect(audit.finding(now: now).detail == "1 path to exclude")
-        #expect(audit.finding(now: now).level == .notice)
-        #expect(audit.finding(now: now + 11 * 24 * hour).detail == "last run 11 days ago")
+        #expect(audit.finding(now: now, open: nil).detail == "1 path to exclude")
+        #expect(audit.finding(now: now, open: nil).level == .notice)
+        #expect(audit.finding(now: now + 11 * 24 * hour, open: nil).detail == "last run 11 days ago")
+        #expect(audit.finding(now: now, open: []).level == .good)
         #expect(ExcludeAudit(summary: "nothing", written: now) == nil)
     }
 }

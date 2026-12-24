@@ -22,6 +22,7 @@ final class BackupsEngine {
     /// macOS took none of the last notifications: they are switched off for Brol.
     private(set) var alertsBlocked = false
     private(set) var isChecking = false
+    let excludes: ExcludesModel
 
     @ObservationIgnored var onChange: () -> Void = {}
     /// Shows notifications and returns those that were shown.
@@ -39,11 +40,14 @@ final class BackupsEngine {
         config = try BackupsConfig.load(from: file)
         self.file = file
         self.defaults = defaults
+        excludes = ExcludesModel(defaults: defaults)
         board = ServerBoard(silentSince: defaults.object(forKey: Self.silenceKey) as? Date)
     }
 
     func start() {
         isStopped = false
+        excludes.settingsFile = config.auditSettings
+        excludes.onFixed = { [weak self] in self?.recheck() }
         schedule?.cancel()
         // The continuous clock goes on while the Mac sleeps, so a check follows soon after it wakes.
         schedule = Task { [weak self] in
@@ -74,6 +78,12 @@ final class BackupsEngine {
         start()
     }
 
+    /// Only reads this Mac again, after something was fixed; servers keep their schedule.
+    private func recheck() {
+        guard !isStopped else { return }
+        start()
+    }
+
     func apply(_ next: BackupsConfig) throws {
         try next.save(to: file)
         config = next
@@ -98,6 +108,7 @@ final class BackupsEngine {
         let found = await LocalChecks.run(config, now: Date())
         guard !Task.isCancelled else { return }
         local = found
+        excludes.show(found.gaps ?? [])
         onChange()
         await checkServersIfDue()
         guard !Task.isCancelled else { return }

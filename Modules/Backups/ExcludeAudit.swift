@@ -16,9 +16,12 @@ struct ExcludeAudit: Equatable, Sendable {
         report = summary.firstMatch(of: /report=(.+)/).map { $0.1.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
-    func finding(now: Date) -> Finding {
+    /// `open`: the gaps left now, when they are known; the summary only has the number at the time of the audit.
+    func finding(now: Date, open: [ExcludeGap]?) -> Finding {
         let isOld = now.timeIntervalSince(written) > Self.maxAge
-        let count = gaps == 0 ? "nothing to exclude" : "\(gaps) \(gaps == 1 ? "path" : "paths") to exclude"
+        let gaps = open?.count ?? gaps
+        let count = open.map(ExcludeGap.summary)
+            ?? (gaps == 0 ? "nothing to exclude" : "\(gaps) \(gaps == 1 ? "path" : "paths") to exclude")
         let detail = isOld ? "last run \(Age.text(since: written, now: now))" : count
         return Finding(id: "audit", name: "Excludes", level: isOld || gaps > 0 ? .notice : .good, detail: detail)
     }

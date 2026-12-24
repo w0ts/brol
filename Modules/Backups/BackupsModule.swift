@@ -44,7 +44,13 @@ public final class BackupsModule: BrolModule {
 
     public func menuItems() -> [NSMenuItem] {
         guard let engine else { return [] }
-        var items = engine.local.findings.map { ActionItem.wrappedNote($0.line) }
+        var items = engine.local.findings.map { finding in
+            finding.id == "audit" && !engine.excludes.gaps.isEmpty
+                ? ActionItem.wrapped(finding.line + "…", handler: openSettings) : ActionItem.wrappedNote(finding.line)
+        }
+        if !engine.excludes.copies.isEmpty {
+            items.append(ActionItem("• Old copies: \(engine.excludes.copies.count) to delete…", handler: openSettings))
+        }
         items += serverItems(engine.servers)
         if items.isEmpty {
             items = [engine.isChecking ? ActionItem.note("Checking…") : ActionItem("Set Up Backups…", handler: openSettings)]
