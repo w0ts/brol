@@ -35,6 +35,19 @@ final class DataPreflightTests {
         try container.mainContext.save()
     }
 
+    /// SwiftData may still move its log into the store after `writeStore` returns; here everything is written on return.
+    private func writeClosedStore() throws {
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: [HistoryItem.self, HistoryItemContent.self]))
+        let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+        let store = try coordinator.addPersistentStore(type: .sqlite, at: location().store)
+        let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        let item = NSEntityDescription.insertNewObject(forEntityName: "HistoryItem", into: context)
+        item.setValue("synthetic", forKey: "title")
+        try context.save()
+        try coordinator.remove(store)
+    }
+
     private func writeForeignStore() throws {
         let attribute = NSAttributeDescription()
         attribute.name = "somethingNew"
@@ -109,7 +122,7 @@ final class DataPreflightTests {
     }
 
     @Test func checkingLeavesTheStoreUnchanged() throws {
-        try writeStore()
+        try writeClosedStore()
         try writePreferences(["historySize": 999])
         let before = try Data(contentsOf: location().store)
 
