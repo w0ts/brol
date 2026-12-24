@@ -22,6 +22,15 @@ public final class ActionItem: NSMenuItem {
         return item
     }
 
+    /// The same for text of any length: it goes on over more lines instead of widening the menu.
+    public static func wrappedNote(_ text: String) -> NSMenuItem {
+        let lines = MenuWidth.wrapped(text)
+        let item = note(lines)
+        // Only an attributed title is drawn on several lines.
+        item.attributedTitle = NSAttributedString(string: lines, attributes: [.font: NSFont.menuFont(ofSize: 0)])
+        return item
+    }
+
     @objc private func run() {
         handler()
     }

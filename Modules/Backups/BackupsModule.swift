@@ -44,7 +44,7 @@ public final class BackupsModule: BrolModule {
 
     public func menuItems() -> [NSMenuItem] {
         guard let engine else { return [] }
-        var items = engine.local.findings.map { ActionItem.note($0.line) }
+        var items = engine.local.findings.map { ActionItem.wrappedNote($0.line) }
         items += serverItems(engine.servers)
         if items.isEmpty {
             items = [engine.isChecking ? ActionItem.note("Checking…") : ActionItem("Set Up Backups…", handler: openSettings)]
@@ -65,11 +65,14 @@ public final class BackupsModule: BrolModule {
         return items
     }
 
-    /// Healthy servers share a line.
+    /// Healthy servers share a line, and their names show on hovering over it.
     private func serverItems(_ servers: [Finding]) -> [NSMenuItem] {
         let good = servers.filter { $0.level == .good }.map(\.name)
-        let others = servers.filter { $0.level != .good }.map { ActionItem.note($0.line) }
-        return others + (good.isEmpty ? [] : [ActionItem.note("✓ \(good.joined(separator: ", "))")])
+        let others = servers.filter { $0.level != .good }.map { ActionItem.wrappedNote($0.line) }
+        guard !good.isEmpty else { return others }
+        let rest = ActionItem.note(good.count == 1 ? "✓ \(good[0])" : "✓ \(good.count) \(others.isEmpty ? "" : "other ")servers")
+        rest.toolTip = good.joined(separator: ", ")
+        return others + [rest]
     }
 
     private func backUp() {

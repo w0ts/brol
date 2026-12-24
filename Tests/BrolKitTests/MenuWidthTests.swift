@@ -19,6 +19,18 @@ import Testing
         #expect(menu.size.width <= reserved)
     }
 
+    @Test func aLongNoteWrapsInsteadOfWideningTheMenu() {
+        let text = "⚠︎ attic: Backup last completed 1d ago — check!"
+        #expect(MenuWidth.wrapped(text) == "⚠︎ attic: Backup last completed\n     1d ago — check!")
+        #expect(MenuWidth.wrapped("✓ short") == "✓ short")
+        let item = ActionItem.wrappedNote(text)
+        #expect(MenuWidth.widest(of: [item]) < MenuWidth.widest(of: [ActionItem.note(text)]))
+        let menu = NSMenu()
+        menu.addItem(item)
+        #expect(menu.size.width < 260)
+        #expect(menu.size.height > 40)
+    }
+
     @Test func itemsWithAViewDoNotCount() {
         let custom = NSMenuItem(title: "A title that is never drawn", action: nil, keyEquivalent: "")
         custom.view = NSView()

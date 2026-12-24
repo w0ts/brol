@@ -4,7 +4,7 @@ import BrolKit
 /// The module icons at the top of the menu, in one or two rows. Picking one keeps the menu open.
 @MainActor
 final class ModuleTabsView: NSView {
-    private static let width: CGFloat = 320
+    private static let tabWidth: CGFloat = 42
     private static let inset: CGFloat = 10
     private static let margin: CGFloat = 4
     private static let rowHeight: CGFloat = 28
@@ -16,14 +16,15 @@ final class ModuleTabsView: NSView {
         rows = MenuTabs.rows(modules).map { ($0.map(\.id), Self.control(for: $0, selected: selected)) }
         self.onSelect = onSelect
         let step = Self.rowHeight + Self.margin
+        let width = CGFloat(rows.map(\.ids.count).max() ?? 0) * Self.tabWidth + 2 * Self.inset
         let height = CGFloat(rows.count) * step + Self.margin
-        super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: height))
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: height))
         for (index, row) in rows.enumerated() {
             row.control.target = self
             row.control.action = #selector(pick(_:))
             row.control.frame = NSRect(
                 x: Self.inset, y: height - CGFloat(index + 1) * step,
-                width: Self.width - 2 * Self.inset, height: Self.rowHeight
+                width: width - 2 * Self.inset, height: Self.rowHeight
             )
             row.control.autoresizingMask = [.width]
             addSubview(row.control)

@@ -22,6 +22,20 @@ public enum MenuWidth {
         return text
     }
 
+    private static let longestLine = 32
+
+    /// Broken between words, with the lines after the first indented.
+    static func wrapped(_ text: String) -> String {
+        text.split(separator: " ").reduce(into: [String]()) { lines, word in
+            if let last = lines.last, last.count + word.count < longestLine {
+                lines[lines.count - 1] = "\(last) \(word)"
+            } else {
+                lines.append(lines.isEmpty ? String(word) : "     \(word)")
+            }
+        }
+        .joined(separator: "\n")
+    }
+
     private static var font: NSFont { .menuFont(ofSize: 0) }
 
     private static func width(of title: String) -> CGFloat {
