@@ -9,7 +9,6 @@ final class VoiceSession {
     private let calls = CallDetector()
     private let missed = MissedAlerts()
     private let replies = VoiceReplies()
-    private let banners = SpokenBanners()
     private let marker = MarkerProcess()
     let preview = VolumePreview()
     private var watcher: DirectoryWatcher?
@@ -37,7 +36,6 @@ final class VoiceSession {
         calls.start()
         missed.start()
         replies.start()
-        banners.start()
         refresh()
     }
 
@@ -50,7 +48,6 @@ final class VoiceSession {
         calls.stop()   // removes the in-call file
         missed.stop()
         replies.stop()
-        banners.stop()
         marker.stop()
     }
 
@@ -104,7 +101,6 @@ final class VoiceSession {
         refresh()
         replies.poll()
         missed.collect(flash: true)
-        banners.collect()
     }
 
     private func refresh() {
