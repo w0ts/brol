@@ -27,6 +27,7 @@ Nothing here has been run yet: tests and builds only.
 | Windows | Your Rectangle shortcuts and edge snapping. |
 | Clipboard | Your history is there; paste an old item; copy from the password manager: it must not be kept. |
 | Backups | The menu shows sync, Time Machine and servers; a notification for a problem; Back Up Now starts a sync. |
+| Cleanup | The menu shows the free space; Clean Up… lists what can go. Nothing is ticked, and a running project cannot be. |
 | Middle Click | Three-finger tap on a link opens one new tab; a three-finger swipe does not click. |
 
 ## Preferences

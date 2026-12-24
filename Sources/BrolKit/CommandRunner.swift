@@ -1,18 +1,24 @@
 import Foundation
 import os
 
-struct CommandResult: Equatable, Sendable {
-    var status: Int32
-    var output = ""
-    var timedOut = false
+public struct CommandResult: Equatable, Sendable {
+    public var status: Int32
+    public var output: String
+    public var timedOut: Bool
+
+    public init(status: Int32, output: String = "", timedOut: Bool = false) {
+        self.status = status
+        self.output = output
+        self.timedOut = timedOut
+    }
 }
 
 /// Runs a system tool off the main thread. It is ended after `timeout`, or when the task is cancelled.
-enum CommandRunner {
+public enum CommandRunner {
     /// Time to end by itself after SIGTERM.
     private static let grace: TimeInterval = 3
 
-    static func run(_ tool: String, _ arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+    public static func run(_ tool: String, _ arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
         let child = Child()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in

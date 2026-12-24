@@ -1,3 +1,4 @@
+import BrolKit
 import Foundation
 
 /// One server's health, from what the configured command prints there.

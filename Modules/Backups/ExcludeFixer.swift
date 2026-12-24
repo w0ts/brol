@@ -1,3 +1,4 @@
+import BrolKit
 import Foundation
 
 /// Copies of an excluded path that Syncthing leaves behind on other machines.
