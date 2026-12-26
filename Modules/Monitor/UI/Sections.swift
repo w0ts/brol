@@ -127,14 +127,7 @@ struct BatterySection: View {
     var body: some View {
         VStack(spacing: 5) {
             Header("BATTERY", detail: Wording.batteryDetail(battery))
-            GeometryReader { space in
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(Tint.track)
-                    Rectangle().fill(Tint.blue).frame(width: space.size.width * min(1, battery.level))
-                }
-            }
-            .frame(height: 8)
-            .clipShape(.rect(cornerRadius: 2))
+            Bar(battery.level)
         }
     }
 }

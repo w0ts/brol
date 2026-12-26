@@ -9,6 +9,35 @@ enum Wording {
     }
 
     static func bytes(_ value: Double) -> String { Int64(value).formatted(.byteCount(style: .memory, spellsOutZero: false)) }
+    /// A number with its unit, small ones in thousandths: -450 mW, 12.8 W.
+    static func measure(_ measure: Details.Measure) -> String {
+        let isSmall = abs(measure.value) < 1
+        let number = (isSmall ? measure.value * 1_000 : measure.value).rounded(to: isSmall ? 0 : 1)
+        return "\(number.formatted(.number.precision(.fractionLength(isSmall ? 0 : 1)))) \(isSmall ? "m" : "")\(measure.unit.rawValue)"
+    }
+
+    static func load(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(2)).grouping(.never)) }
+
+    /// Bytes per second for a narrow column: 15.5M, 424K, or a dash.
+    static func short(_ bytes: Double) -> String {
+        guard bytes >= 1 else { return "–" }
+        guard bytes >= 1_000 else { return "\(Int(bytes))B" }
+        let (value, unit) = bytes >= 1e9 ? (bytes / 1e9, "G") : bytes >= 1e6 ? (bytes / 1e6, "M") : (bytes / 1e3, "K")
+        let digits = unit == "K" || value >= 100 ? 0 : 1
+        return value.formatted(.number.precision(.fractionLength(digits)).grouping(.never)) + unit
+    }
+
+    /// Percent signs and byte units smaller than their number.
+    static func styled(_ text: String, size: CGFloat) -> AttributedString {
+        var styled = AttributedString(text)
+        styled.font = .system(size: size)
+        if let unit = text.firstMatch(of: /(%|bytes|[kKMGT]?B(\/s)?)$/),
+           let range = styled.range(of: String(unit.output.0), options: .backwards) {
+            styled[range].font = .system(size: (size * 0.75).rounded())
+        }
+        return styled
+    }
+
     static func watts(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) + " W" }
 
     /// The two largest units.
@@ -45,6 +74,31 @@ enum Wording {
 
     static func rate(_ bytes: Double) -> String {
         "\(Int64(bytes).formatted(.byteCount(style: .file, spellsOutZero: false)))/s"
+    }
+}
+
+private extension Double {
+    func rounded(to digits: Int) -> Double {
+        let scale = pow(10, Double(digits))
+        // Adding zero turns -0 into 0.
+        return (self * scale).rounded() / scale + 0
+    }
+}
+
+/// How full something is, as a bar.
+struct Bar: View {
+    private let level: Double
+    init(_ level: Double) { self.level = level }
+
+    var body: some View {
+        GeometryReader { space in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Tint.track)
+                Rectangle().fill(Tint.blue).frame(width: space.size.width * min(1, max(0, level)))
+            }
+        }
+        .frame(height: 8)
+        .clipShape(.rect(cornerRadius: 2))
     }
 }
 
@@ -98,7 +152,7 @@ struct Legend: View {
             Text(name)
             if let value {
                 Spacer()
-                Text(value)
+                Text(Wording.styled(value, size: 12))
             }
         }
     }
@@ -132,7 +186,7 @@ struct Gauge: View {
             Ring(parts: parts, thickness: size == .large ? 7 : size == .medium ? 2.5 : 4)
             VStack(spacing: 0) {
                 if let title { Text(title).font(.system(size: 10)) }
-                Text(value ?? "–").font(.system(size: size == .large ? 23 : size == .medium ? 16 : 14))
+                Text(Wording.styled(value ?? "–", size: size == .large ? 23 : size == .medium ? 16 : 14))
                 if let caption {
                     Text(caption).font(.system(size: size == .large ? 11 : 9))
                         .foregroundStyle(size == .large ? .primary : .secondary)

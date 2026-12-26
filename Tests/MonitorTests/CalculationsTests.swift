@@ -66,8 +66,9 @@ struct CalculationsTests {
     }
 
     @Test func fanLevelIsThePartOfTheMaximum() {
-        #expect(Fans.level([(speed: 1_000, maximum: 4_000), (speed: 3_000, maximum: 4_000)]) == 0.5)
-        #expect(Fans.level([]) == nil)
+        #expect(Fans.level(speed: 3_000, idle: 1_000, maximum: 5_000) == 0.5)
+        #expect(Fans.level(speed: 1_326, idle: 1_350, maximum: 5_777) == 0)
+        #expect(Fans.level(speed: 0, idle: 0, maximum: 0) == nil)
     }
 
     @Test func historyKeepsTheNewest() {

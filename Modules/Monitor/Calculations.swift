@@ -21,12 +21,21 @@ struct CoreTicks: Equatable, Sendable {
     }
 }
 
+enum Looks {
+    /// Seconds. A look longer ago than this says nothing about now: its panel was closed in between.
+    static let longestApart = 5.0
+}
+
 /// Two byte counters at one moment.
 struct ByteCount: Equatable, Sendable {
     var up: UInt64
     var down: UInt64
     /// Seconds on any steady clock.
     var time: Double
+
+    func recentRates(since earlier: ByteCount) -> Reading.Rates? {
+        time - earlier.time <= Looks.longestApart ? rates(since: earlier) : nil
+    }
 
     /// nil when a counter went back, as after a disk or an interface left.
     func rates(since earlier: ByteCount) -> Reading.Rates? {
@@ -96,9 +105,38 @@ enum Temperatures {
 }
 
 enum Fans {
-    /// Mean speed as a part of the maximum. nil without fans.
-    static func level(_ fans: [(speed: Double, maximum: Double)]) -> Double? {
-        let levels = fans.filter { $0.maximum > 0 }.map { min(1, max(0, $0.speed / $0.maximum)) }
-        return levels.isEmpty ? nil : levels.reduce(0, +) / Double(levels.count)
+    /// Where the speed is between the fan's idle speed and its maximum.
+    static func level(speed: Double, idle: Double, maximum: Double) -> Double? {
+        maximum > idle ? min(1, max(0, (speed - idle) / (maximum - idle))) : nil
+    }
+}
+
+enum Energy {
+    static func joules(per unit: String) -> Double? { ["mJ": 1e-3, "uJ": 1e-6, "nJ": 1e-9][unit] }
+}
+
+enum CoreSensors {
+    /// Three sensors (low, middle, high) per point, two points per core, and per cluster three more points that belong
+    /// to no core: how an M4 Max with 12 performance cores lists them, measured. nil for any other number of sensors.
+    /// Sensors wake and sleep per cluster; which core of its cluster one belongs to is not known.
+    static func byCore(_ keys: [String], cores: Int, clusters: Int = 2) -> [[String]]? {
+        let perCore = 6, shared = 9
+        guard cores > 0, cores % clusters == 0, keys.count == cores * perCore + clusters * shared else { return nil }
+        let perCluster = keys.count / clusters
+        return (0..<clusters).flatMap { cluster in
+            (0..<cores / clusters).map { core in
+                let first = cluster * perCluster + core * perCore
+                return Array(keys[first..<first + perCore])
+            }
+        }
+    }
+}
+
+enum VolumeUse {
+    /// The volume's own data as a part of the disk, less what macOS clears on demand. Volumes on one Apple disk share
+    /// its free space, so the space that is not free says little about one of them.
+    static func used(ownBytes: Int64, freeBytes: Int64, availableBytes: Int64, totalBytes: Int64) -> Double {
+        guard totalBytes > 0 else { return 0 }
+        return min(1, max(0, Double(ownBytes - max(0, availableBytes - freeBytes)) / Double(totalBytes)))
     }
 }

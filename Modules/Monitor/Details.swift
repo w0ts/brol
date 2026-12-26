@@ -9,26 +9,50 @@ struct ProcessUse: Equatable, Sendable, Identifiable {
     let id: Int32
     /// The executable, or only its name where macOS gives no more.
     let path: String
-    /// CPU: part of all cores. Memory: bytes. Disk and network: bytes per second.
+    /// CPU: part of all cores. Memory: bytes. Disk and network: bytes per second, both ways.
     var value: Double
+    /// Disk and network only.
+    var rates: Reading.Rates?
 
     /// The app's name for its main process, else the executable's.
     var name: String {
+        if path == "kernel_task" { return "macOS" }
         let parts = path.split(separator: "/").map(String.init)
+        if let last = parts.last, last.hasSuffix(".app") { return String(last.dropLast(4)) }
+        // Tools that keep each version in a file of its own, as Claude Code does.
+        if parts.count > 2, parts[parts.count - 2] == "versions" { return parts[parts.count - 3] }
         guard let app = parts.firstIndex(where: { $0.hasSuffix(".app") }), parts.count == app + 4,
               parts[app + 1] == "Contents", parts[app + 2] == "MacOS" else { return parts.last ?? path }
         return String(parts[app].dropLast(4))
     }
 
     /// The outermost app around the executable.
-    var appPath: String? { path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } }
+    var appPath: String? {
+        path.hasSuffix(".app") ? path : path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" }
+    }
 }
 
 /// What only a sub panel shows. Each section fills in its own part.
 struct Details: Equatable, Sendable {
     struct Temperature: Equatable, Sendable, Identifiable {
         let id: String
-        let celsius: Double
+        /// nil while its cores sleep.
+        let celsius: Double?
+    }
+
+    struct Fan: Equatable, Sendable, Identifiable {
+        let id: String
+        /// Turns per minute.
+        let speed: Double
+        /// Between idle and the maximum.
+        let level: Double?
+    }
+
+    struct Measure: Equatable, Sendable, Identifiable {
+        enum Unit: String, Sendable { case watts = "W", amperes = "A", volts = "V" }
+        let id: String
+        let value: Double
+        let unit: Unit
     }
 
     struct Address: Equatable, Sendable, Identifiable {
@@ -52,6 +76,8 @@ struct Details: Equatable, Sendable {
         var celsius: Double?
         /// Into the battery when positive, out of it when negative.
         var watts: Double?
+        var amperes: Double?
+        var volts: Double?
         var adapterWatts: Int?
     }
 
@@ -61,11 +87,15 @@ struct Details: Equatable, Sendable {
     var load: [Double] = []
     var uptime: TimeInterval?
     var swapBytes: UInt64?
+    /// Bytes per second read back from the disk, and written to it.
+    var paging: Reading.Rates?
     var volumes: [Reading.Disk] = []
     var addresses: [Address] = []
     var temperatures: [Details.Temperature] = []
-    /// Turns per minute.
-    var fans: [Double] = []
+    var power: [Measure] = []
+    var currents: [Measure] = []
+    var voltages: [Measure] = []
+    var fans: [Fan] = []
     var battery: Details.Battery?
 }
 
@@ -89,41 +119,51 @@ enum ProcessList {
         }
     }
 
+    /// An app and all its helpers count as one.
     static func top(_ uses: [ProcessUse]) -> [ProcessUse] {
-        Array(uses.filter { $0.value > 0 }.sorted { ($0.value, $1.id) > ($1.value, $0.id) }.prefix(length))
+        let active = uses.filter { $0.value > 0 }
+        let apps = Dictionary(grouping: active.filter { $0.appPath != nil }) { $0.appPath ?? "" }.map { app, own in
+            ProcessUse(id: own.map(\.id).min() ?? 0, path: app, value: own.reduce(0) { $0 + $1.value },
+                       rates: own.first?.rates == nil ? nil : own.compactMap(\.rates).reduce(.init(up: 0, down: 0), +))
+        }
+        return Array((active.filter { $0.appPath == nil } + apps).sorted { ($0.value, $1.id) > ($1.value, $0.id) }.prefix(length))
     }
 }
 
 /// Counters per process at one moment.
 struct ProcessCounters: Equatable, Sendable {
-    var bytes: [Int32: UInt64]
+    struct Bytes: Equatable, Sendable {
+        /// Read from the disk, or sent.
+        var up: UInt64
+        /// Written, or received.
+        var down: UInt64
+    }
+
+    var bytes: [Int32: Bytes]
     var time: Double
 
-    /// Longer ago than this, a look says nothing about now.
-    private static let longest = 5.0
-
     /// nil when the look before is too old: the sub panel was closed in between.
-    func recentRates(since earlier: ProcessCounters) -> [Int32: Double]? {
-        time - earlier.time <= Self.longest ? rates(since: earlier) : nil
+    func recentRates(since earlier: ProcessCounters) -> [Int32: Reading.Rates]? {
+        time - earlier.time <= Looks.longestApart ? rates(since: earlier) : nil
     }
 
     /// Bytes per second of the processes that were there both times.
-    func rates(since earlier: ProcessCounters) -> [Int32: Double] {
+    func rates(since earlier: ProcessCounters) -> [Int32: Reading.Rates] {
         let seconds = time - earlier.time
         guard seconds > 0 else { return [:] }
         return bytes.reduce(into: [:]) { rates, entry in
-            guard let before = earlier.bytes[entry.key], entry.value >= before else { return }
-            rates[entry.key] = Double(entry.value - before) / seconds
+            guard let before = earlier.bytes[entry.key], entry.value.up >= before.up, entry.value.down >= before.down else { return }
+            rates[entry.key] = .init(up: Double(entry.value.up - before.up) / seconds, down: Double(entry.value.down - before.down) / seconds)
         }
     }
 
     /// Lines of `nettop -P -x -J bytes_in,bytes_out`: name.pid,in,out, where the name may hold dots and commas.
     static func network(_ text: String, time: Double) -> ProcessCounters {
-        let bytes = text.split(separator: "\n").reduce(into: [Int32: UInt64]()) { bytes, line in
+        let bytes = text.split(separator: "\n").reduce(into: [Int32: Bytes]()) { bytes, line in
             let fields = line.split(separator: ",", omittingEmptySubsequences: false).dropLast()
             guard fields.count >= 3, let out = UInt64(fields[fields.count - 1]), let received = UInt64(fields[fields.count - 2]),
                   let pid = fields[fields.count - 3].split(separator: ".").last.flatMap({ Int32($0) }) else { return }
-            bytes[pid] = out &+ received
+            bytes[pid] = Bytes(up: out, down: received)
         }
         return ProcessCounters(bytes: bytes, time: time)
     }

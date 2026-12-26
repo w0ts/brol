@@ -52,38 +52,23 @@ final class SMC {
     var cpuCelsius: Double? { Temperatures.mean(cpuKeys.compactMap(value)) }
     var gpuCelsius: Double? { Temperatures.mean(gpuKeys.compactMap(value)) }
 
-    var fans: Double? {
+    var fans: [Details.Fan] {
         let count = Int(value("FNum") ?? 0)
-        return Fans.level((0..<count).compactMap { fan in
-            guard let speed = value("F\(fan)Ac"), let maximum = value("F\(fan)Mx") else { return nil }
-            return (speed, maximum)
-        })
+        return (0..<count).compactMap { fan in
+            guard let speed = value("F\(fan)Ac") else { return nil }
+            let level = value("F\(fan)Mx").flatMap { Fans.level(speed: speed, idle: value("F\(fan)Mn") ?? 0, maximum: $0) }
+            let name = count == 2 ? ["Left Fan", "Right Fan"][fan] : "Fan \(fan + 1)"
+            return .init(id: name, speed: speed, level: level)
+        }
     }
 
-    var fanSpeeds: [Double] {
-        (0..<Int(value("FNum") ?? 0)).compactMap { value("F\($0)Ac") }
-    }
+    var batteryCelsius: Double? { Temperatures.mean(keys(from: "TB").compactMap(value)) }
 
-    var batteryCelsius: Double? { celsius { $0.hasPrefix("TB") && $0.hasSuffix("T") } }
-
-    /// By part of the machine; the parts this Mac has no sensor for are left out.
-    var temperatures: [Details.Temperature] {
-        let parts: [(String, Double?)] = [
-            ("Performance Cores", celsius { $0.hasPrefix("Tp") }), ("Efficiency Cores", celsius { $0.hasPrefix("Te") }),
-            ("Hottest Core", cpuKeys.compactMap(value).max()), ("GPU", gpuCelsius), ("Hottest GPU Sensor", gpuKeys.compactMap(value).max()),
-            ("SSD", celsius { $0.hasPrefix("TH0") }), ("Battery", batteryCelsius),
-            ("Airflow Left", value("TaLP")), ("Airflow Right", value("TaRF")),
-        ]
-        return parts.compactMap { name, celsius in celsius.map { .init(id: name, celsius: $0) } }
-    }
-
-    private func celsius(_ isWanted: (String) -> Bool) -> Double? {
-        Temperatures.mean(keys.filter(isWanted).compactMap(value))
-    }
+    func keys(from prefix: String) -> [String] { keys.filter { $0.hasPrefix(prefix) }.sorted() }
 
     // MARK: Keys
 
-    private func value(_ key: String) -> Double? {
+    func value(_ key: String) -> Double? {
         guard let info = info(key) else { return nil }
         var message = Message()
         message.key = Self.code(key)

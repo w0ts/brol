@@ -18,8 +18,10 @@ struct DetailsTests {
     @Test(arguments: [
         ("/Applications/IntelliJ IDEA.app/Contents/MacOS/idea", "IntelliJ IDEA", "/Applications/IntelliJ IDEA.app"),
         ("/Applications/A.app/Contents/Helpers/B.app/Contents/MacOS/b", "b", "/Applications/A.app"),
+        ("/Applications/A.app", "A", "/Applications/A.app"),
+        ("/Users/me/.local/share/claude/versions/2.1.357", "claude", nil),
         ("/usr/bin/ssh", "ssh", nil),
-        ("kernel_task", "kernel_task", nil),
+        ("kernel_task", "macOS", nil),
     ]) func processNames(path: String, name: String, app: String?) {
         let process = ProcessUse(id: 1, path: path, value: 1)
         #expect(process.name == name)
@@ -34,20 +36,66 @@ struct DetailsTests {
 
     @Test func nettopLinesWithDotsAndCommasInTheName() {
         let text = ",bytes_in,bytes_out,\nkernel_task.0,10,5,\nio.tailscale.ip.5705,1,2,\nodd, name.7,3,4,\n"
-        #expect(ProcessCounters.network(text, time: 1).bytes == [0: 15, 5705: 3, 7: 7])
+        #expect(ProcessCounters.network(text, time: 1).bytes 
+            == [0: .init(up: 5, down: 10), 5705: .init(up: 2, down: 1), 7: .init(up: 4, down: 3)])
+    }
+
+    @Test func anAppAndItsHelpersAreOne() {
+        let helper = "/Applications/Chrome.app/Contents/Helpers/Helper.app/Contents/MacOS/Helper"
+        let top = ProcessList.top([
+            .init(id: 9, path: helper, value: 3, rates: .init(up: 1, down: 2)), .init(id: 4, path: "/usr/bin/ssh", value: 5),
+            .init(id: 5, path: "/Applications/Chrome.app/Contents/MacOS/Chrome", value: 4, rates: .init(up: 4, down: 0)),
+        ])
+        #expect(top.map(\.name) == ["Chrome", "ssh"])
+        #expect(top.first?.value == 7)
+        #expect(top.first?.rates == .init(up: 5, down: 2))
+    }
+
+    // MARK: Sensors and disks
+
+    @Test func performanceCoresOfAnM4Max() throws {
+        let keys = (0..<90).map(String.init)
+        let cores = try #require(CoreSensors.byCore(keys, cores: 12))
+        #expect(cores.count == 12)
+        #expect(cores[0] == ["0", "1", "2", "3", "4", "5"])
+        #expect(cores[6].first == "45")
+        #expect(cores[11].last == "80")
+        #expect(CoreSensors.byCore(keys, cores: 10) == nil)
+        #expect(CoreSensors.byCore([], cores: 0) == nil)
+    }
+
+    /// Two volumes of one disk, measured beside iStat Menus, which showed 60 and 6 percent.
+    @Test(arguments: [(Int64(1_275_695), 60), (196_996, 6)]) func volumesCountTheirOwnData(own: Int64, percent: Int) {
+        let used = VolumeUse.used(ownBytes: own, freeBytes: 510_779, availableBytes: 583_520, totalBytes: 1_995_218)
+        #expect(Int(used * 100) == percent)
+    }
+
+    @Test(arguments: [(-0.45, "-450 mW"), (12.84, "12.8 W"), (0, "0 mW"), (-0.0001, "0 mW")]) func measures(value: Double, text: String) {
+        #expect(Wording.measure(.init(id: "", value: value, unit: .watts)) == text)
+    }
+
+    @Test(arguments: [(0.0, "–"), (12, "12B"), (424_000, "424K"), (15_500_000, "15.5M"), (240_000_000, "240M"), (1_200_000_000, "1.2G")])
+    func shortRates(bytes: Double, text: String) {
+        #expect(Wording.short(bytes) == text)
     }
 
     @Test func processRatesNeedBothLooks() {
-        let before = ProcessCounters(bytes: [1: 100, 2: 100], time: 0)
-        let after = ProcessCounters(bytes: [1: 300, 2: 50, 3: 900], time: 2)
-        #expect(after.rates(since: before) == [1: 100])
+        let before = ProcessCounters(bytes: [1: .init(up: 100, down: 0), 2: .init(up: 100, down: 0)], time: 0)
+        let after = ProcessCounters(bytes: [1: .init(up: 300, down: 8), 2: .init(up: 50, down: 0), 3: .init(up: 900, down: 0)], time: 2)
+        #expect(after.rates(since: before) == [1: .init(up: 100, down: 4)])
         #expect(after.rates(since: after).isEmpty)
     }
 
     @Test func ratesOverALongPauseAreNotShownAsCurrent() {
-        let before = ProcessCounters(bytes: [1: 0], time: 0)
-        #expect(ProcessCounters(bytes: [1: 400], time: 4).recentRates(since: before) == [1: 100])
-        #expect(ProcessCounters(bytes: [1: 400], time: 300).recentRates(since: before) == nil)
+        let before = ProcessCounters(bytes: [1: .init(up: 0, down: 0)], time: 0), bytes = [Int32(1): ProcessCounters.Bytes(up: 400, down: 0)]
+        #expect(ProcessCounters(bytes: bytes, time: 4).recentRates(since: before) == [1: .init(up: 100, down: 0)])
+        #expect(ProcessCounters(bytes: bytes, time: 300).recentRates(since: before) == nil)
+    }
+
+    @Test func countersFromLongAgoGiveNoRate() {
+        let before = ByteCount(up: 0, down: 0, time: 0)
+        #expect(ByteCount(up: 8, down: 4, time: 4).recentRates(since: before) == .init(up: 2, down: 1))
+        #expect(ByteCount(up: 8, down: 4, time: 300).recentRates(since: before) == nil)
     }
 
     @Test func oneAddressOfEachKindPerInterface() {
@@ -87,15 +135,23 @@ struct DetailsTests {
     private let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
 
     @Test func subPanelGoesLeftLevelWithItsCard() {
-        let frame = SidePlace.frame(size: CGSize(width: 300, height: 200), card: CGRect(x: 608, y: 500, width: 284, height: 100),
+        let frame = PanelPlace.side(height: 200, width: 300, card: CGRect(x: 608, y: 500, width: 284, height: 100),
                                     panel: CGRect(x: 600, y: 100, width: 300, height: 700), screen: screen)
         #expect(frame == CGRect(x: 294, y: 400, width: 300, height: 200))
     }
 
     @Test func subPanelGoesRightWithoutRoomAndStaysOnTheScreen() {
-        let frame = SidePlace.frame(size: CGSize(width: 300, height: 400), card: CGRect(x: 108, y: 20, width: 284, height: 50),
+        let frame = PanelPlace.side(height: 400, width: 300, card: CGRect(x: 108, y: 20, width: 284, height: 50),
                                     panel: CGRect(x: 100, y: 0, width: 300, height: 800), screen: screen)
         #expect(frame == CGRect(x: 406, y: 0, width: 300, height: 400))
+    }
+
+    @Test func mainPanelStaysOnTheScreenUnderTheItem() {
+        #expect(PanelPlace.main(height: 500, width: 300, item: CGRect(x: 960, y: 800, width: 40, height: 30), screen: screen)
+            == CGRect(x: 700, y: 300, width: 300, height: 500))
+        // A menu bar that shows over a full screen window: the item reaches into the screen's area.
+        #expect(PanelPlace.main(height: 900, width: 300, item: CGRect(x: 500, y: 770, width: 40, height: 30), screen: screen)
+            == CGRect(x: 370, y: 0, width: 300, height: 770))
     }
 
     // MARK: On this Mac
@@ -111,6 +167,7 @@ struct DetailsTests {
             #expect(details.processes?.isEmpty == false)
         case .memory: #expect(details.processes?.count == ProcessList.length)
         case .disk: #expect(!details.volumes.isEmpty)
+        // Virtual Macs, as in CI, have no sensors.
         case .gpu, .network, .sensors, .battery: break
         }
     }

@@ -10,7 +10,9 @@ struct Reading: Equatable, Sendable {
         var user: Double
         var system: Double
         var cores: [Core]
-        var gigahertz: Double?
+        var efficiencyGigahertz: Double?
+        var performanceGigahertz: Double?
+        var gigahertz: Double? { performanceGigahertz ?? efficiencyGigahertz }
         var celsius: Double?
 
         func load(of kind: Core.Kind) -> Double? {
@@ -47,12 +49,15 @@ struct Reading: Equatable, Sendable {
         var name: String
         var used: Double
         var availableBytes: Int64
+        var isNetwork = false
     }
 
     /// Bytes per second.
     struct Rates: Equatable, Sendable {
         var up: Double
         var down: Double
+
+        static func + (left: Rates, right: Rates) -> Rates { Rates(up: left.up + right.up, down: left.down + right.down) }
     }
 
     struct Battery: Equatable, Sendable {
@@ -70,7 +75,7 @@ struct Reading: Equatable, Sendable {
     /// Read counts as up, write as down, the way the graph draws them.
     var diskRates: Rates?
     var network: Rates?
-    /// Mean speed of the fans between standstill and their maximum; nil on a Mac without fans.
+    /// Mean speed of the fans between idle and their maximum; nil on a Mac without fans.
     var fans: Double?
     /// nil on a Mac without a battery.
     var battery: Battery?

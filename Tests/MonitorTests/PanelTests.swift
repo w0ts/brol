@@ -27,8 +27,8 @@ struct PanelTests {
         #expect(model.reading == nil)
     }
 
-    /// As high as its cards, or as the screen allows.
-    @Test(arguments: [CGFloat(2_000), 500]) func panelFitsTheScreen(room: CGFloat) async throws {
+    /// As high as its cards, or as the screen allows; and always under the menu bar.
+    @Test(arguments: [CGFloat(2_000), 500]) func panelHangsUnderTheMenuBar(room: CGFloat) async throws {
         let model = MonitorModel()
         model.start()
         defer { model.stop() }
@@ -36,16 +36,16 @@ struct PanelTests {
         await model.showDetails()
         let reading = try #require(model.reading)
         let cards = NSHostingView(rootView: MonitorPanel(reading: reading, history: model.history)).fittingSize.height
-        let view = NSHostingView(rootView: LivePanel(model: model, room: room))
         // Never ordered in: nothing appears on the screen.
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400), styleMask: .borderless, backing: .buffered, defer: true)
-        window.contentView = view
-        for _ in 0..<20 {
-            view.layoutSubtreeIfNeeded()
+        let panel = GlassPanel(LivePanel(model: model))
+        let screen = CGRect(x: 0, y: 0, width: 1_000, height: room), item = CGRect(x: 700, y: room, width: 60, height: 33)
+        for _ in 0..<5 {
+            panel.fit { PanelPlace.main(height: $0, width: MonitorPanel.width, item: item, screen: screen) }
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(cards > 500)
-        #expect(abs(view.fittingSize.height - min(room, cards)) < 2)
-        #expect(view.fittingSize.width == MonitorPanel.width)
+        #expect(panel.window.frame.maxY == room)
+        #expect(abs(panel.window.frame.height - min(room, cards)) < 2)
+        #expect(panel.window.frame.width == MonitorPanel.width)
     }
 }

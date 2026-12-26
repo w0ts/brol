@@ -23,6 +23,7 @@ final class MonitorModel {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var detailLoop: Task<Void, Never>?
     @ObservationIgnored private var networkLoop: Task<Void, Never>?
+    @ObservationIgnored private var temperatureLoop: Task<Void, Never>?
 
     func start() { run() }
 
@@ -42,6 +43,7 @@ final class MonitorModel {
         guard loop != nil else { return }
         run(after: Self.secondLook)
         watchNetwork()
+        watchTemperatures()
     }
 
     func hideDetails() {
@@ -49,6 +51,8 @@ final class MonitorModel {
         select(nil)
         networkLoop?.cancel()
         networkLoop = nil
+        temperatureLoop?.cancel()
+        temperatureLoop = nil
     }
 
     func select(_ section: Section?) {
@@ -76,6 +80,16 @@ final class MonitorModel {
             await detailReader.forget()
             while !Task.isCancelled {
                 await detailReader.lookAtNetwork()
+                do { try await Task.sleep(for: Self.period) } catch { return }
+            }
+        }
+    }
+
+    private func watchTemperatures() {
+        temperatureLoop?.cancel()
+        temperatureLoop = Task { [detailReader] in
+            while !Task.isCancelled {
+                await detailReader.noteTemperatures()
                 do { try await Task.sleep(for: Self.period) } catch { return }
             }
         }

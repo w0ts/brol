@@ -50,7 +50,8 @@ actor Sampler {
     private func addDetails(to reading: inout Reading) {
         if !wasDetailed { report?.restart() }
         let clocks = wasDetailed ? report?.read() : nil
-        reading.cpu.gigahertz = clocks?.cpuGigahertz
+        reading.cpu.efficiencyGigahertz = clocks?.efficiencyGigahertz
+        reading.cpu.performanceGigahertz = clocks?.performanceGigahertz
         reading.cpu.celsius = smc?.cpuCelsius
         reading.gpu = gpu()
         // The driver's own figure is often 0 while frames are drawn.
@@ -59,7 +60,8 @@ actor Sampler {
         reading.gpu.clock = clocks?.gpuClock
         reading.gpu.framesPerSecond = clocks?.framesPerSecond
         reading.gpu.celsius = smc?.gpuCelsius
-        reading.fans = smc?.fans
+        let fans = (smc?.fans ?? []).compactMap(\.level)
+        reading.fans = fans.isEmpty ? nil : fans.reduce(0, +) / Double(fans.count)
         reading.disk = Reading.Disk(at: URL(fileURLWithPath: "/"))
     }
 
@@ -108,7 +110,7 @@ actor Sampler {
 
     // MARK: Memory and GPU
 
-    private func memory() -> Reading.Memory? {
+    static func pages() -> vm_statistics64? {
         var pages = vm_statistics64()
         var size = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
         let host = mach_host_self()
@@ -118,7 +120,11 @@ actor Sampler {
                 host_statistics64(host, HOST_VM_INFO64, $0, &size)
             }
         }
-        guard status == KERN_SUCCESS else { return nil }
+        return status == KERN_SUCCESS ? pages : nil
+    }
+
+    private func memory() -> Reading.Memory? {
+        guard let pages = Self.pages() else { return nil }
         let page = Double(getpagesize())
         func part(_ count: some BinaryInteger) -> Double { Double(count) * page / memoryBytes }
         return Reading.Memory(
@@ -196,14 +202,31 @@ actor Sampler {
 extension Reading.Disk {
     /// The volume at `url`, with the space macOS would clear on demand counted as available.
     init?(at url: URL) {
-        let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+        let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeIsLocalKey,
                                          .volumeAvailableCapacityForImportantUsageKey]
         guard let values = try? url.resourceValues(forKeys: keys), let name = values.volumeName,
               let total = values.volumeTotalCapacity, total > 0 else { return nil }
         // 0 on file systems other than Apple's.
         let onDemand = values.volumeAvailableCapacityForImportantUsage ?? 0
-        let available = onDemand > 0 ? onDemand : Int64(values.volumeAvailableCapacity ?? 0)
-        self.init(name: name, used: min(1, max(0, 1 - Double(available) / Double(total))), availableBytes: available)
+        let free = Int64(values.volumeAvailableCapacity ?? 0)
+        let available = onDemand > 0 ? onDemand : free
+        // The User's files are on a volume of their own, shown as one with the system.
+        let parts = url.path == "/" ? ["/", "/System/Volumes/Data"] : [url.path]
+        let own = parts.compactMap(Self.ownBytes).reduce(0, +)
+        let used = own > 0
+            ? VolumeUse.used(ownBytes: own, freeBytes: free, availableBytes: available, totalBytes: Int64(total))
+            : min(1, max(0, 1 - Double(available) / Double(total)))
+        self.init(name: name, used: used, availableBytes: available, isNetwork: values.volumeIsLocal == false)
+    }
+
+    private static func ownBytes(of path: String) -> Int64? {
+        var wanted = attrlist()
+        wanted.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        wanted.volattr = attrgroup_t(ATTR_VOL_SPACEUSED) | attrgroup_t(ATTR_VOL_INFO)
+        // The answer's length, then the value.
+        var answer = [UInt8](repeating: 0, count: 12)
+        guard getattrlist(path, &wanted, &answer, answer.count, 0) == 0 else { return nil }
+        return answer.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: Int64.self) }
     }
 }
 

@@ -9,16 +9,17 @@ struct MonitorPanel: View {
     var selected: Section?
     /// The section under the pointer, and its card's place on the screen.
     var onPoint: (Section, CGRect) -> Void = { _, _ in }
+    @State private var pointed = 0
 
     var body: some View {
         VStack(spacing: 7) {
             card(.cpu) { CPUSection(cpu: reading.cpu, history: history.cpu) }
-            card(.cpu) { CoresSection(cpu: reading.cpu) }
+            card(.cpu, part: 1) { CoresSection(cpu: reading.cpu) }
             card(.gpu) { GPUSection(gpu: reading.gpu) }
             card(.memory) { MemorySection(memory: reading.memory) }
             if let disk = reading.disk { card(.disk) { DiskSection(disk: disk, rates: reading.diskRates, showsActivity: true) } }
             if let rates = reading.diskRates {
-                card(.disk) { FlowSection(rates: rates, names: ("Read", "Write"), history: history.disk, showsPeaks: true) }
+                card(.disk, part: 1) { FlowSection(rates: rates, names: ("Read", "Write"), history: history.disk, showsPeaks: true) }
             }
             if let rates = reading.network {
                 card(.network) { FlowSection(rates: rates, names: ("Upload", "Download"), history: history.network) }
@@ -32,8 +33,12 @@ struct MonitorPanel: View {
         .frame(width: Self.width)
     }
 
-    private func card(_ section: Section, @ViewBuilder content: () -> some View) -> some View {
-        Card(isSelected: selected == section, content: content)
-            .background(PointerArea { onPoint(section, $0) })
+    /// `part` tells the cards of one section apart: only the one pointed at is outlined.
+    private func card(_ section: Section, part: Int = 0, @ViewBuilder content: () -> some View) -> some View {
+        Card(isSelected: selected == section && pointed == part, content: content)
+            .background(PointerArea {
+                pointed = part
+                onPoint(section, $0)
+            })
     }
 }

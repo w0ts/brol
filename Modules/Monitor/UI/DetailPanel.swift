@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// The sub panel of one section, beside the main panel.
@@ -21,6 +20,7 @@ struct DetailPanel: View {
             case .sensors: sensors
             case .battery: battery
             }
+            Card { Shortcuts(section: section, open: open) }
         }
         .font(.system(size: 12))
         .monospacedDigit()
@@ -33,14 +33,10 @@ struct DetailPanel: View {
     @ViewBuilder private var cpu: some View {
         Card { CPUSection(cpu: reading.cpu, history: history.cpu) }
         Card { CoresSection(cpu: reading.cpu) }
-        processes { Wording.percent($0, digits: 1) }
-        Card {
-            VStack(spacing: 4) {
-                Row("Load Average", details.map { $0.load.map { $0.formatted(.number.precision(.fractionLength(2)).grouping(.never)) }.joined(separator: "  ") })
-                Row("Uptime", details?.uptime.map(Wording.uptime))
-            }
-        }
-        Card { Shortcuts(open: open) }
+        ProcessesCard(processes: details?.processes, values: .one { Wording.percent($0, digits: 1) })
+        Card { GPUSection(gpu: reading.gpu) }
+        Card { Header("LOAD", detail: details.map { $0.load.map(Wording.load).joined(separator: "  ") } ?? "") }
+        Card { Header("UPTIME", detail: details?.uptime.map(Wording.uptime) ?? "") }
     }
 
     @ViewBuilder private var gpu: some View {
@@ -50,6 +46,7 @@ struct DetailPanel: View {
                 Row("Memory in Use", reading.gpu.usedBytes.map(Wording.bytes))
                 Row("Memory Reserved", reading.gpu.reservedBytes.map(Wording.bytes))
                 Row("Clock", Wording.gigahertz(reading.gpu.gigahertz))
+                Row("Power", details?.power.first.map(Wording.measure))
                 Row("Temperature", Wording.degrees(reading.gpu.celsius))
                 Row("Frames per Second", reading.gpu.framesPerSecond.map { "\(Int($0.rounded()))" })
             }
@@ -61,24 +58,51 @@ struct DetailPanel: View {
         Card { MemorySection(memory: reading.memory) }
         Card {
             VStack(spacing: 4) {
-                Legend("Apps", Tint.blue, value: Wording.bytes(reading.memory.app * total))
+                Legend("App", Tint.blue, value: Wording.bytes(reading.memory.app * total))
                 Legend("Wired", Tint.pink, value: Wording.bytes(reading.memory.wired * total))
                 Legend("Compressed", Tint.amber, value: Wording.bytes(reading.memory.compressed * total))
-                Legend("Free and Cached", Tint.track, value: Wording.bytes(max(0, 1 - reading.memory.used) * total))
-                Row("Swap Used", details?.swapBytes.map { Wording.bytes(Double($0)) })
+                Legend("Free", Tint.track, value: Wording.bytes(max(0, 1 - reading.memory.used) * total))
             }
         }
-        processes { Wording.bytes($0) }
+        ProcessesCard(processes: details?.processes, values: .one { Wording.bytes($0) })
+        Card {
+            VStack(spacing: 4) {
+                Row("Page Ins", details?.paging.map { Wording.rate($0.up) })
+                Row("Page Outs", details?.paging.map { Wording.rate($0.down) })
+            }
+        }
+        Card { Header("SWAP", detail: details?.swapBytes.map { Wording.bytes(Double($0)) } ?? "") }
     }
 
     @ViewBuilder private var disk: some View {
-        ForEach(Array((details?.volumes ?? []).enumerated()), id: \.offset) { _, volume in
-            Card { DiskSection(disk: volume) }
+        let volumes = details?.volumes ?? []
+        let local = volumes.filter { !$0.isNetwork }, remote = volumes.filter(\.isNetwork)
+        if !local.isEmpty {
+            Card {
+                VStack(spacing: 7) {
+                    ForEach(local.indices, id: \.self) { DiskSection(disk: local[$0]) }
+                }
+            }
+        }
+        if !remote.isEmpty {
+            Card {
+                VStack(spacing: 4) {
+                    Header("NETWORK DISKS", detail: "")
+                    ForEach(remote.indices, id: \.self) { index in
+                        HStack {
+                            Text(remote[index].name).lineLimit(1)
+                            Spacer()
+                            Bar(remote[index].used).frame(width: 80)
+                        }
+                        .help("\(remote[index].availableBytes.formatted(.byteCount(style: .file))) available")
+                    }
+                }
+            }
         }
         if let rates = reading.diskRates {
             Card { FlowSection(rates: rates, names: ("Read", "Write"), history: history.disk, showsPeaks: true) }
         }
-        processes(note: "Your own processes only.") { Wording.rate($0) }
+        ProcessesCard(processes: details?.processes, note: "Your own processes only.", values: .rates(up: "R", down: "W"))
     }
 
     @ViewBuilder private var network: some View {
@@ -94,22 +118,26 @@ struct DetailPanel: View {
                 .textSelection(.enabled)
             }
         }
-        processes { Wording.rate($0) }
+        ProcessesCard(processes: details?.processes, values: .rates(up: "Up", down: "Down"))
     }
 
     @ViewBuilder private var sensors: some View {
-        Card {
-            VStack(spacing: 4) {
-                Header("TEMPERATURES", detail: "")
-                ForEach(details?.temperatures ?? []) { Row($0.id, Wording.degrees($0.celsius)) }
-            }
+        Card { SensorsSection(reading: reading) }
+        ListCard(title: "TEMPERATURE", items: details?.temperatures ?? []) {
+            Row($0.id, Wording.degrees($0.celsius) ?? "Asleep", level: ($0.celsius ?? 0) / 100)
         }
-        if let fans = details?.fans, !fans.isEmpty {
-            Card {
-                VStack(spacing: 4) {
-                    Header("FANS", detail: Wording.percent(reading.fans) ?? "")
-                    ForEach(fans.indices, id: \.self) { Row("Fan \($0 + 1)", "\(Int(fans[$0].rounded())) rpm") }
-                }
+        ListCard(title: "POWER", items: details?.power ?? []) { Row($0.id, Wording.measure($0)) }
+        ListCard(title: "AMPERAGE", items: details?.currents ?? []) { Row($0.id, Wording.measure($0)) }
+        ListCard(title: "FANS", items: details?.fans ?? []) {
+            Row($0.id, "\(Int($0.speed.rounded()).formatted()) rpm", level: $0.level ?? 0)
+        }
+        ListCard(title: "VOLTAGE", items: details?.voltages ?? []) { Row($0.id, Wording.measure($0)) }
+        Card {
+            VStack(spacing: 0) {
+                Header("FREQUENCY", detail: "")
+                if let clock = Wording.gigahertz(reading.cpu.efficiencyGigahertz) { Row("CPU Efficiency Cores", clock) }
+                Row("CPU Performance Cores", Wording.gigahertz(reading.cpu.performanceGigahertz) ?? "Asleep")
+                Row("Graphics", Wording.gigahertz(reading.gpu.gigahertz) ?? "Asleep")
             }
         }
     }
@@ -125,93 +153,6 @@ struct DetailPanel: View {
                 Row("Health", Wording.percent(details?.battery?.health))
                 Row("Charge Cycles", details?.battery?.cycles.map(String.init))
                 Row("Temperature", Wording.degrees(details?.battery?.celsius))
-            }
-        }
-    }
-
-    // MARK: Processes
-
-    private func processes(note: String? = nil, _ value: @escaping (Double) -> String?) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 4) {
-                Header("PROCESSES", detail: "")
-                if let processes = details?.processes {
-                    ForEach(processes) { ProcessRow(process: $0, value: value($0.value)) }
-                    if processes.isEmpty { Text("None active").foregroundStyle(.secondary) }
-                } else {
-                    Text("Measuring…").foregroundStyle(.secondary)
-                }
-                if let note { Text(note).font(.system(size: 10)).foregroundStyle(.secondary) }
-            }
-        }
-    }
-}
-
-private struct Row: View {
-    let name: String
-    let value: String?
-
-    init(_ name: String, _ value: String?) {
-        self.name = name
-        self.value = value
-    }
-
-    var body: some View {
-        HStack {
-            Text(name)
-            Spacer()
-            Text(value ?? "–").lineLimit(1).truncationMode(.middle)
-        }
-    }
-}
-
-/// Looked up once: the rows are drawn again every second.
-@MainActor
-private enum Icons {
-    private static let known = NSCache<NSString, NSImage>()
-
-    static func icon(of path: String) -> NSImage {
-        if let icon = known.object(forKey: path as NSString) { return icon }
-        let icon = NSWorkspace.shared.icon(forFile: path)
-        known.setObject(icon, forKey: path as NSString)
-        return icon
-    }
-}
-
-private struct ProcessRow: View {
-    let process: ProcessUse
-    let value: String?
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(nsImage: Icons.icon(of: process.appPath ?? process.path))
-                .resizable().frame(width: 14, height: 14)
-            Text(process.name).lineLimit(1).truncationMode(.middle)
-            Spacer()
-            Text(value ?? "–")
-        }
-    }
-}
-
-/// Opens the tools that tell more.
-private struct Shortcuts: View {
-    private static let apps = ["Activity Monitor", "Terminal", "Console", "System Information"]
-        .map { URL(fileURLWithPath: "/System/Applications/Utilities/\($0).app") }
-        .filter { FileManager.default.fileExists(atPath: $0.path) }
-
-    let open: (URL) -> Void
-
-    var body: some View {
-        HStack {
-            ForEach(Self.apps, id: \.self) { app in
-                let name = app.deletingPathExtension().lastPathComponent
-                Button { open(app) } label: {
-                    Image(nsImage: Icons.icon(of: app.path)).resizable().frame(width: 22, height: 22)
-                }
-                .buttonStyle(.plain)
-                .help(name)
-                .accessibilityLabel(name)
-                .frame(maxWidth: .infinity)
             }
         }
     }

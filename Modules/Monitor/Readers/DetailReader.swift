@@ -9,15 +9,19 @@ private let log = Logger(subsystem: "io.github.w0ts.brol", category: "Monitor")
 actor DetailReader {
     private static let timeout: TimeInterval = 15
 
-    private let smc = SMC()
+    // Lazy: made here, not on the main thread.
+    private lazy var smc = SMC()
+    private lazy var sensors = smc.map { Sensors(smc: $0, performanceCores: Self.performanceCores()) }
     private let cores = Double(ProcessInfo.processInfo.processorCount)
     private var disk: ProcessCounters?
     private var network: ProcessCounters?
-    private var networkRates: [Int32: Double]?
+    private var networkRates: [Int32: Reading.Rates]?
+    private var pages: ByteCount?
 
     /// Before a new look at the panel: old counters would average over the time it was closed.
     func forget() {
-        (disk, network, networkRates) = (nil, nil, nil)
+        (disk, network, networkRates, pages) = (nil, nil, nil, nil)
+        sensors?.forget()
     }
 
     func read(_ section: Section) async -> Details {
@@ -32,6 +36,9 @@ actor DetailReader {
                 .init(id: $0.pid, path: $0.path, value: Self.usage(of: $0.pid).map { Double($0.ri_phys_footprint) } ?? $0.residentBytes)
             })
             details.swapBytes = Self.swapBytes()
+            let now = Self.pageBytes()
+            details.paging = now.flatMap { now in pages.flatMap(now.recentRates) }
+            pages = now
         case .disk:
             details.processes = diskUse()
             details.volumes = Self.volumes()
@@ -39,12 +46,16 @@ actor DetailReader {
             details.processes = networkRates.map(Self.named)
             details.addresses = Details.Address.main(of: Self.addresses())
         case .sensors:
-            details.temperatures = smc?.temperatures ?? []
-            details.fans = smc?.fanSpeeds ?? []
+            let battery = battery()
+            details.temperatures = sensors?.temperatures() ?? []
+            details.power = sensors?.power(battery: battery?.watts) ?? []
+            details.currents = sensors?.currents(battery: battery?.amperes) ?? []
+            details.voltages = sensors?.voltages(battery: battery?.volts) ?? []
+            details.fans = smc?.fans ?? []
         case .battery:
             details.battery = battery()
         case .gpu:
-            break
+            details.power = (sensors?.power(battery: nil) ?? []).filter { $0.id == "Graphics" }
         }
         return details
     }
@@ -57,13 +68,16 @@ actor DetailReader {
 
     /// Only the User's own processes: macOS does not tell about the others without root.
     private func diskUse() -> [ProcessUse]? {
-        let bytes = Self.allProcesses().reduce(into: [Int32: UInt64]()) { bytes, pid in
-            bytes[pid] = Self.usage(of: pid).map { $0.ri_diskio_bytesread &+ $0.ri_diskio_byteswritten }
+        let bytes = Self.allProcesses().reduce(into: [Int32: ProcessCounters.Bytes]()) { bytes, pid in
+            bytes[pid] = Self.usage(of: pid).map { .init(up: $0.ri_diskio_bytesread, down: $0.ri_diskio_byteswritten) }
         }
         let now = ProcessCounters(bytes: bytes, time: ProcessInfo.processInfo.systemUptime)
         defer { disk = now }
         return disk.flatMap(now.recentRates).map(Self.named)
     }
+
+    /// Cores that sleep when the sensors sub panel opens then have a temperature from before.
+    func noteTemperatures() { _ = sensors?.temperatures() }
 
     /// Takes about five seconds, nearly all of it waiting in `nettop`.
     func lookAtNetwork() async {
@@ -74,9 +88,10 @@ actor DetailReader {
         network = now
     }
 
-    private static func named(_ rates: [Int32: Double]) -> [ProcessUse] {
-        ProcessList.top(rates.map { ProcessUse(id: $0.key, path: "", value: $0.value) })
-            .map { ProcessUse(id: $0.id, path: path(of: $0.id), value: $0.value) }
+    private static func named(_ rates: [Int32: Reading.Rates]) -> [ProcessUse] {
+        ProcessList.top(rates.filter { $0.value.up + $0.value.down > 0 }.map {
+            ProcessUse(id: $0.key, path: path(of: $0.key), value: $0.value.up + $0.value.down, rates: $0.value)
+        })
     }
 
     private func output(_ tool: String, _ arguments: [String]) async -> String {
@@ -134,6 +149,19 @@ actor DetailReader {
         return sysctlbyname("vm.swapusage", &swap, &size, nil, 0) == 0 ? swap.xsu_used : nil
     }
 
+    /// Since the start: pages read back, and pages written out.
+    private static func pageBytes() -> ByteCount? {
+        guard let pages = Sampler.pages() else { return nil }
+        let size = UInt64(getpagesize())
+        return ByteCount(up: pages.pageins * size, down: pages.pageouts * size, time: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private static func performanceCores() -> Int {
+        var count: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("hw.perflevel0.physicalcpu", &count, &size, nil, 0) == 0 ? Int(count) : 0
+    }
+
     private static func volumes() -> [Reading.Disk] {
         let keys: [URLResourceKey] = [.volumeIsBrowsableKey]
         return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: .skipHiddenVolumes) ?? [])
@@ -169,6 +197,7 @@ actor DetailReader {
                 battery.health = min(1, now / new)
             }
             if let volts = number("Voltage")?.doubleValue, let amperes = number("InstantAmperage")?.int64Value {
+                (battery.volts, battery.amperes) = (volts / 1_000, Double(amperes) / 1_000)
                 battery.watts = volts * Double(amperes) / 1_000_000
             }
             return battery
