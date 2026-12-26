@@ -12,6 +12,7 @@ final class Sensors {
     private let parts: [(name: String, keys: [String])]
     /// A sleeping core gives no temperature; its last one stays.
     private var known: [String: Double] = [:]
+    private var chip: [Details.Measure] = []
 
     init(smc: SMC, performanceCores: Int) {
         self.smc = smc
@@ -29,7 +30,13 @@ final class Sensors {
             + Self.places.map { ($0.0, [$0.1]) }
     }
 
-    func forget() { known = [:] }
+    func forget() { (known, chip) = ([:], []) }
+
+    /// Notes the temperatures of the cores that are awake, and what the chip used since the last look.
+    func look() {
+        _ = temperatures()
+        chip = energy?.read() ?? []
+    }
 
     func temperatures() -> [Details.Temperature] {
         parts.compactMap { name, keys in
@@ -41,7 +48,7 @@ final class Sensors {
     }
 
     func power(battery: Double?) -> [Details.Measure] {
-        let all = [battery.map { Details.Measure(id: "Battery", value: $0, unit: .watts) }].compactMap { $0 } + (energy?.read() ?? [])
+        let all = [battery.map { Details.Measure(id: "Battery", value: $0, unit: .watts) }].compactMap { $0 } + chip
             + measures([("Display", "PDBR"), ("Power Adapter", "PDTR"), ("Total Power", "PSTR")], .watts)
         return all.sorted { $0.id < $1.id }
     }

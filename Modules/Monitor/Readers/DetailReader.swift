@@ -5,7 +5,7 @@ import os
 
 private let log = Logger(subsystem: "io.github.w0ts.brol", category: "Monitor")
 
-/// Reads what the sub panels show, only while one is open.
+/// Reads what the sub panels show. What needs two looks to compare is looked at before a sub panel opens.
 actor DetailReader {
     private static let timeout: TimeInterval = 15
 
@@ -14,13 +14,15 @@ actor DetailReader {
     private lazy var sensors = smc.map { Sensors(smc: $0, performanceCores: Self.performanceCores()) }
     private let cores = Double(ProcessInfo.processInfo.processorCount)
     private var disk: ProcessCounters?
+    private var diskRates: [Int32: Reading.Rates]?
     private var network: ProcessCounters?
     private var networkRates: [Int32: Reading.Rates]?
     private var pages: ByteCount?
+    private var paging: Reading.Rates?
 
-    /// Before a new look at the panel: old counters would average over the time it was closed.
+    /// Before a new look at the panel: what is known about the sensors is from before it was closed.
     func forget() {
-        (disk, network, networkRates, pages) = (nil, nil, nil, nil)
+        (pages, paging) = (nil, nil)
         sensors?.forget()
     }
 
@@ -36,11 +38,9 @@ actor DetailReader {
                 .init(id: $0.pid, path: $0.path, value: Self.usage(of: $0.pid).map { Double($0.ri_phys_footprint) } ?? $0.residentBytes)
             })
             details.swapBytes = Self.swapBytes()
-            let now = Self.pageBytes()
-            details.paging = now.flatMap { now in pages.flatMap(now.recentRates) }
-            pages = now
+            details.paging = paging
         case .disk:
-            details.processes = diskUse()
+            details.processes = diskRates.map(Self.named)
             details.volumes = Self.volumes()
         case .network:
             details.processes = networkRates.map(Self.named)
@@ -66,18 +66,23 @@ actor DetailReader {
         ProcessList.parse(await output("/bin/ps", ["-A", "-o", "pid=,pcpu=,rss=,comm="]))
     }
 
-    /// Only the User's own processes: macOS does not tell about the others without root.
-    private func diskUse() -> [ProcessUse]? {
+    /// Only the User's own processes: macOS does not tell about the others without root. Takes a millisecond.
+    func lookAtDisk() {
         let bytes = Self.allProcesses().reduce(into: [Int32: ProcessCounters.Bytes]()) { bytes, pid in
             bytes[pid] = Self.usage(of: pid).map { .init(up: $0.ri_diskio_bytesread, down: $0.ri_diskio_byteswritten) }
         }
         let now = ProcessCounters(bytes: bytes, time: ProcessInfo.processInfo.systemUptime)
-        defer { disk = now }
-        return disk.flatMap(now.recentRates).map(Self.named)
+        diskRates = disk.flatMap(now.recentRates)
+        disk = now
     }
 
-    /// Cores that sleep when the sensors sub panel opens then have a temperature from before.
-    func noteTemperatures() { _ = sensors?.temperatures() }
+    /// Memory, and the sensors: cores that sleep when their sub panel opens then have a temperature from before.
+    func lookAround() {
+        sensors?.look()
+        let now = Self.pageBytes()
+        paging = now.flatMap { now in pages.flatMap(now.recentRates) }
+        pages = now
+    }
 
     /// Takes about five seconds, nearly all of it waiting in `nettop`.
     func lookAtNetwork() async {

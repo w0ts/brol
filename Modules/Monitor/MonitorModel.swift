@@ -8,6 +8,9 @@ final class MonitorModel {
     /// Clocks and frames need a second look; the panel should not wait a whole period for it.
     private static let secondLook = Duration.milliseconds(300)
     private static let detailPeriod = Duration.seconds(2)
+    private static let diskPeriod = Duration.seconds(2)
+    /// Between two looks at the network while the panel is closed. One takes five seconds of waiting and 0.05 of work.
+    private static let networkPause = 10
 
     private(set) var reading: Reading?
     private(set) var history = History()
@@ -22,15 +25,22 @@ final class MonitorModel {
     @ObservationIgnored private let detailReader = DetailReader()
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var detailLoop: Task<Void, Never>?
-    @ObservationIgnored private var networkLoop: Task<Void, Never>?
-    @ObservationIgnored private var temperatureLoop: Task<Void, Never>?
+    /// These run with the module, so that the lists of apps are there as soon as a sub panel opens.
+    @ObservationIgnored private var processLoops: [Task<Void, Never>] = []
+    @ObservationIgnored private var sensorLoop: Task<Void, Never>?
 
-    func start() { run() }
+    func start() {
+        run()
+        processLoops.forEach { $0.cancel() }
+        processLoops = [watchDisk(), watchNetwork()]
+    }
 
     func stop() {
         hideDetails()
         loop?.cancel()
         loop = nil
+        processLoops.forEach { $0.cancel() }
+        processLoops = []
     }
 
     /// Reads everything the panel shows, until `hideDetails`. Returns with the first such reading in place.
@@ -42,17 +52,14 @@ final class MonitorModel {
         // Stopped in the meantime.
         guard loop != nil else { return }
         run(after: Self.secondLook)
-        watchNetwork()
-        watchTemperatures()
+        watchSensors()
     }
 
     func hideDetails() {
         isDetailed = false
         select(nil)
-        networkLoop?.cancel()
-        networkLoop = nil
-        temperatureLoop?.cancel()
-        temperatureLoop = nil
+        sensorLoop?.cancel()
+        sensorLoop = nil
     }
 
     func select(_ section: Section?) {
@@ -73,23 +80,35 @@ final class MonitorModel {
         }
     }
 
-    /// Runs from the moment the main panel opens: two looks take ten seconds, too long to start at the sub panel.
-    private func watchNetwork() {
-        networkLoop?.cancel()
-        networkLoop = Task { [detailReader] in
-            await detailReader.forget()
+    private func watchDisk() -> Task<Void, Never> {
+        Task { [detailReader] in
             while !Task.isCancelled {
-                await detailReader.lookAtNetwork()
-                do { try await Task.sleep(for: Self.period) } catch { return }
+                await detailReader.lookAtDisk()
+                do { try await Task.sleep(for: Self.diskPeriod) } catch { return }
             }
         }
     }
 
-    private func watchTemperatures() {
-        temperatureLoop?.cancel()
-        temperatureLoop = Task { [detailReader] in
+    /// Nearly without a pause while the panel is open.
+    private func watchNetwork() -> Task<Void, Never> {
+        Task { [weak self, detailReader] in
             while !Task.isCancelled {
-                await detailReader.noteTemperatures()
+                await detailReader.lookAtNetwork()
+                for _ in 0..<Self.networkPause {
+                    do { try await Task.sleep(for: Self.period) } catch { return }
+                    guard let self else { return }
+                    if isDetailed { break }
+                }
+            }
+        }
+    }
+
+    private func watchSensors() {
+        sensorLoop?.cancel()
+        sensorLoop = Task { [detailReader] in
+            await detailReader.forget()
+            while !Task.isCancelled {
+                await detailReader.lookAround()
                 do { try await Task.sleep(for: Self.period) } catch { return }
             }
         }

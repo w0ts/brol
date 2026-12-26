@@ -20,6 +20,17 @@ struct PanelTests {
         #expect(!model.isDetailed)
     }
 
+    /// Pointing at the disk card shows the apps at once, without a wait for two looks.
+    @Test func theAppsUsingTheDiskAreKnownBeforeItsSubPanelOpens() async throws {
+        let model = MonitorModel()
+        model.start()
+        defer { model.stop() }
+        try await Task.sleep(for: .seconds(3))
+        model.select(.disk)
+        while model.details == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.details?.processes != nil)
+    }
+
     @Test func aStoppedModelStaysStopped() async {
         let model = MonitorModel()
         await model.showDetails()

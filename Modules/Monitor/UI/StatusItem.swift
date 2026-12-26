@@ -16,6 +16,9 @@ final class StatusItem: NSObject {
     /// What closes the panel: clicks in other apps, clicks in Brol's other windows, and another space.
     private var closers: [Any] = []
     private var spaceChange: NSObjectProtocol?
+    /// When the mouse went down for the click that closed the panel. macOS tells of a click on the bars as one in
+    /// another app first, and then the bars get it too: it must not open the panel again.
+    private var closingClick: TimeInterval?
     private lazy var side = SidePanel(model: model) { [weak self] app in
         self?.close()
         NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
@@ -45,14 +48,22 @@ final class StatusItem: NSObject {
     }
 
     @objc private func toggle() {
+        let hasClosed = closingClick.map(Self.isLatestClick) ?? false
+        closingClick = nil
         if panel != nil { return close() }
-        guard !isOpening else { return }
+        guard !isOpening, !hasClosed else { return }
         isOpening = true
         Task {
             await model.showDetails()
             isOpening = false
             open()
         }
+    }
+
+    private static func isLatestClick(_ time: TimeInterval) -> Bool {
+        let latest = ProcessInfo.processInfo.systemUptime
+            - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        return abs(latest - time) < 0.1
     }
 
     private func open() {
@@ -73,8 +84,11 @@ final class StatusItem: NSObject {
 
     private func watchForClosing() {
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
-        let elsewhere = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+        let elsewhere = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] event in
+            MainActor.assumeIsolated {
+                self?.closingClick = event.timestamp
+                self?.close()
+            }
         }
         let inBrol = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
             MainActor.assumeIsolated { self?.closeUnlessOwn(event.window) }
