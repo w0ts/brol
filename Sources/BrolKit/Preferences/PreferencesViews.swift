@@ -109,7 +109,7 @@ struct GeneralPane: View {
                     set: { _ in model.toggleUpdateCheck() }
                 )) {
                     Text("Check for updates")
-                    Text("This is Brol \(UpdateCheck.currentVersion)")
+                    Text("This is Brol \(Updates.currentVersion)")
                 }
             }
             Section("Modules") {

@@ -2,7 +2,7 @@
 # Install the app built by build.sh in /Applications, keeping the widgets placed in Notification Center.
 #
 # macOS deletes placed widgets when their extension is gone for 20 seconds, which a plain copy into /Applications can
-# cause. The steps are those of SelfUpdate.handOverScript; here the result is checked too.
+# cause. The steps are those of SelfUpdate.handOverScript in w0ts/mac-app-kit; here the result is checked too.
 set -eu
 cd "$(dirname "$0")/.."
 new="$PWD/build/Build/Products/Release/Brol.app"

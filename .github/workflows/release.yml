@@ -1,21 +1,13 @@
 name: Release
 
-# A tag vX.Y.Z builds the app, signs it with the Developer ID, notarizes it and publishes a disk image
-# for people and a zip for the app's updater (plus their .sha256) as a GitHub Release. Started by hand it does the
-# same but publishes nothing: they are an artifact.
-#
-# Secrets: the w0ts org secrets, shared by all repos:
-#   MACOS_CERTIFICATE_P12, MACOS_CERTIFICATE_PWD       the "Developer ID Application" certificate and its key
-#   DEVELOPER_ID_APP                                   "Developer ID Application: Name (TEAMID)"
-#   NOTARY_APPLE_ID, NOTARY_TEAM_ID, NOTARY_PASSWORD   for Apple's notary service
+# A tag vX.Y.Z builds the app, signs it with the Developer ID, notarizes it and publishes a disk image for people and a
+# zip for the app's updater as a GitHub Release. Started by hand it publishes nothing: they are an artifact.
+# The steps are w0ts/mac-app-kit's, shared by the w0ts apps; mac-app.json says what the disk image looks like.
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -23,79 +15,11 @@ concurrency:
 
 jobs:
   release:
-    # The w0ts runner on the User's Mac, as for Fades: GitHub's own Macs are often not free.
-    runs-on: ${{ github.repository_owner == 'w0ts' && fromJSON('["self-hosted","macOS"]') || 'macos-26' }}
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          submodules: true
-
-      - name: Tools
-        run: |
-          # Someone works on that Mac: half the cores, and the build (not the tests, which are timed) at low priority.
-          echo "JOBS=$(( $(sysctl -n hw.ncpu) / 2 ))" >> "$GITHUB_ENV"
-          command -v xcodegen >/dev/null || brew install xcodegen
-          xcodebuild -version
-
-      - name: Tests
-        run: swift test -j "$JOBS"
-
-      - name: Signing keychain
-        env:
-          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
-        run: Vendor/caps-canaveral/packaging/macos/keychain.sh import >> "$GITHUB_ENV"
-
-      # Xcode signs, so that each extension keeps its own entitlements. A secure timestamp is needed to notarize,
-      # and the keychain is named because the Mac has the same certificate in its login keychain.
-      - name: Signing identity
-        env:
-          DEVELOPER_ID_APP: ${{ secrets.DEVELOPER_ID_APP }}
-          TEAM: ${{ secrets.NOTARY_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          [ -n "$DEVELOPER_ID_APP" ] && [ -n "$TEAM" ] || { echo "signing secrets are not set" >&2; exit 1; }
-          printf '%s\n' "CODE_SIGN_IDENTITY = $DEVELOPER_ID_APP" "DEVELOPMENT_TEAM = $TEAM" \
-            "OTHER_CODE_SIGN_FLAGS = --timestamp --keychain $CODESIGN_KEYCHAIN" > Local.xcconfig
-
-      - name: Build, sign, notarize, package
-        env:
-          DEVELOPER_ID_APP: ${{ secrets.DEVELOPER_ID_APP }}
-          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
-          NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
-          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          BUILD_NUMBER: ${{ github.run_number }}
-        run: |
-          set -euo pipefail
-          [ -n "$NOTARY_PASSWORD" ] || { echo "NOTARY_* secrets are not set" >&2; exit 1; }
-          nice -n 19 scripts/package.sh
-
-      - uses: actions/upload-artifact@v5
-        if: github.ref_type != 'tag'
-        with:
-          name: Brol
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 3
-
-      - name: Publish the GitHub Release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          # A draft until its files are there: apps that check meanwhile must not find a release without them.
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --verify-tag --title "Brol ${TAG#v}" --generate-notes
-          fi
-          gh release upload "$TAG" dist/*.dmg dist/*.zip dist/*.sha256 --clobber
-          gh release edit "$TAG" --draft=false
-
-      - name: Remove the signing keychain
-        if: always()
-        run: |
-          rm -f Local.xcconfig
-          Vendor/caps-canaveral/packaging/macos/keychain.sh remove
+    permissions:
+      contents: write
+    uses: w0ts/mac-app-kit/.github/workflows/release.yml@v1
+    with:
+      submodules: true
+      test: swift test -j "$JOBS"
+      build: scripts/build-release.sh
+    secrets: inherit

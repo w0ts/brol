@@ -35,5 +35,5 @@ jobs:
       - name: Tests
         run: swift test -j "$JOBS"
       # Ad-hoc signed: proves the app builds. Releases come from release.yml.
-      - name: Build and package
-        run: nice -n 19 scripts/package.sh
+      - name: Release build
+        run: nice -n 19 scripts/build-release.sh

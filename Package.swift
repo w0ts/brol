@@ -86,6 +86,9 @@ let clipboardTargets: [Target] = [
 
 // MARK: - Package
 
+/// Updates, installing and the release's packaging, shared by the w0ts apps.
+let macAppKit = Package.Dependency.package(url: "https://github.com/w0ts/mac-app-kit", exact: "1.1.0")
+
 /// Rectangle's pinned MASShortcut, with a patch so that it leaves other modules' hot keys alone.
 let masShortcut = Package.Dependency.package(path: "Vendor/MASShortcut")
 
@@ -96,9 +99,9 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.macOS(.v26)],
     products: [.library(name: "BrolModules", targets: ["BrolKit", "Windows", "Clipboard"] + modules)],
-    dependencies: [masShortcut] + maccyPackages.map { .package(url: $0.url, exact: $0.version) },
+    dependencies: [masShortcut, macAppKit] + maccyPackages.map { .package(url: $0.url, exact: $0.version) },
     targets: windowsTargets + clipboardTargets + [
-        .target(name: "BrolKit"),
+        .target(name: "BrolKit", dependencies: [.product(name: "AppUpdater", package: "mac-app-kit")]),
         .testTarget(name: "BrolKitTests", dependencies: ["BrolKit"]),
         .target(name: "CapsCanaveralCore", path: "Vendor/caps-canaveral/Sources/CapsCanaveralCore"),
         .testTarget(name: "LauncherTests", dependencies: ["Launcher", "CapsCanaveralCore"]),

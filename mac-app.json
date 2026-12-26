@@ -1,0 +1,25 @@
+{
+  "name": "Brol",
+  "app": "build/Build/Products/Release/Brol.app",
+  "file": "Brol-{version}",
+  "extras": "build/extras",
+  "dmg": {
+    "accent": "#e8467c",
+    "icon": "BrolIcon.icns",
+    "hint": "Double-click Brol to install or update it.",
+    "height": 500,
+    "items": [
+      {
+        "name": "Brol.app",
+        "x": 330,
+        "y": 196
+      },
+      {
+        "name": "Licences",
+        "x": 330,
+        "y": 390
+      }
+    ],
+    "arrows": []
+  }
+}

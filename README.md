@@ -56,7 +56,7 @@ the same but only leaves them as an artifact.
 | `Modules/<Name>/` | One folder per module |
 | `Vendor/` | The existing tools, as git submodules; Brol's patches to the forks are on their `brol` branch |
 | `Tests/` | Logic tests |
-| `packaging/dmg/` | The disk image: its layout and its background (`render-background.swift` draws it) |
+| `mac-app.json` | The disk image and the files of a release, made by [mac-app-kit](https://github.com/w0ts/mac-app-kit) as is the updater |
 | `site/` | The user page, laid out from `site.json` and published by `.github/workflows/pages.yml` |
 | `docs/` | The plan, first-run notes, and how [Rectangle](docs/rectangle.md) and [Maccy](docs/maccy.md) are built in |
 
