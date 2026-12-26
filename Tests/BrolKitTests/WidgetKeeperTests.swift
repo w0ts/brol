@@ -26,12 +26,15 @@ import Testing
         let tool = app.appendingPathComponent(path)
         let folder = tool.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if FileManager.default.fileExists(atPath: tool.path) { try FileManager.default.removeItem(at: tool) }
-        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: tool)
+        // Signed before it goes into the app: when that happens inside, macOS sometimes ends the copy running from there.
+        let made = FileManager.default.temporaryDirectory.appendingPathComponent("brol helper \(UUID().uuidString)")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: made)
         // As it is, macOS ends a copy of a system tool at once.
-        let sign = try launch("/usr/bin/codesign", ["-f", "-s", "-", tool.path])
+        let sign = try launch("/usr/bin/codesign", ["-f", "-s", "-", made.path])
         sign.waitUntilExit()
         try #require(sign.terminationStatus == 0)
+        if FileManager.default.fileExists(atPath: tool.path) { try FileManager.default.removeItem(at: tool) }
+        try FileManager.default.moveItem(at: made, to: tool)
         return tool
     }
 

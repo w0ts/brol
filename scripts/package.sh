@@ -53,6 +53,7 @@ licences="$work/$NAME/Licences"
 mkdir -p "$licences"
 cp LICENSE "$licences/Brol.txt"
 cp Modules/Logitech/Logitech-NOTICE.txt "$licences/OpenLogi.txt"
+cp Modules/Monitor/Monitor-NOTICE.txt "$licences/Stats and macmon.txt"
 cp Vendor/MyWidgets/data/TIDE-DATA-NOTICE.txt "$licences/Tide data.txt"
 for dir in Vendor/* build/SourcePackages/checkouts/*; do
   for file in "$dir"/LICENSE* "$dir"/license* "$dir"/NOTICE*; do
