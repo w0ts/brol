@@ -190,7 +190,7 @@ actor Sampler {
                          time: ProcessInfo.processInfo.systemUptime)
     }
 
-    private static func battery() -> Reading.Battery? {
+    static func battery() -> Reading.Battery? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
         let batteries = sources.compactMap {

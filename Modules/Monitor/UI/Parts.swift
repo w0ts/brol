@@ -62,9 +62,8 @@ enum Wording {
     }
 
     static func menuBar(_ reading: Reading) -> String {
-        let parts: [String] = [("CPU", reading.cpu.user + reading.cpu.system), ("GPU", reading.gpu.load), ("memory", reading.memory.used)]
-            .compactMap { name, value in percent(value).map { "\(name) \($0)" } }
-        return (parts + [reading.battery.map { "battery " + batteryDetail($0) }].compactMap { $0 }).joined(separator: ", ")
+        [("CPU", reading.cpu.user + reading.cpu.system), ("GPU", reading.gpu.load), ("memory", reading.memory.used)]
+            .compactMap { name, value in percent(value).map { "\(name) \($0)" } }.joined(separator: ", ")
     }
 
     static func batteryDetail(_ battery: Reading.Battery) -> String {

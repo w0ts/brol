@@ -20,6 +20,19 @@ struct PanelTests {
         #expect(!model.isDetailed)
     }
 
+    /// The battery's own panel opens with its rows filled in.
+    @Test func thePanelOfOneSectionOpensWithItsDetails() async throws {
+        let model = MonitorModel()
+        model.start()
+        defer { model.stop() }
+        while model.reading == nil { try await Task.sleep(for: .milliseconds(50)) }
+        await model.showDetails(of: .battery)
+        #expect(model.section == .battery)
+        #expect(model.details != nil)
+        model.hideDetails()
+        #expect(model.section == nil)
+    }
+
     /// Pointing at the disk card shows the apps at once, without a wait for two looks.
     @Test func theAppsUsingTheDiskAreKnownBeforeItsSubPanelOpens() async throws {
         let model = MonitorModel()

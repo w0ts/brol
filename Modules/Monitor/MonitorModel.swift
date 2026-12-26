@@ -43,16 +43,21 @@ final class MonitorModel {
         processLoops = []
     }
 
-    /// Reads everything the panel shows, until `hideDetails`. Returns with the first such reading in place.
-    func showDetails() async {
+    /// Reads everything the panel shows, until `hideDetails`. Returns with the first such reading in place, and with the
+    /// details of `section` if the panel is only about that one.
+    func showDetails(of section: Section? = nil) async {
         guard loop != nil else { return }
         loop?.cancel()
         isDetailed = true
         if let sample = await sampler.read(detailed: true) { show(sample) }
+        let first = if let section { await detailReader.read(section) } else { Details?.none }
         // Stopped in the meantime.
         guard loop != nil else { return }
         run(after: Self.secondLook)
         watchSensors()
+        guard let section else { return }
+        select(section)
+        details = first
     }
 
     func hideDetails() {
