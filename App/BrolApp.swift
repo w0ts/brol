@@ -24,7 +24,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         LogitechModule(), GesturesModule(), BackupsModule(), CleanupModule(), MonitorModule(),
     ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
-    private let updater = Updater()
+    private let updates = Updates()
     private var statusItem: NSStatusItem?
     /// The widest title of any tab, measured each time the menu opens.
     private var menuTitleWidth: CGFloat = 0
@@ -40,7 +40,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
 
     var modules: [any BrolModule] { registry.modules }
     var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
-    var checksForUpdates: Bool { updater.isEnabled }
+    var checksForUpdates: Bool { updates.isEnabled }
 
     static func main() {
         let app = NSApplication.shared
@@ -51,8 +51,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if AppInstaller.takesOver() { return }
-        if AppInstaller.isInstalled { WidgetKeeper.appLaunched() }
+        if Updates.takesOver() { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
         menu.delegate = self
@@ -69,12 +68,12 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         }
         refreshIcon()
         quitOnSignals()
-        updater.start()
+        updates.appLaunched()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         registry.stopAll()
-        if AppInstaller.isInstalled { WidgetKeeper.appQuits() }
+        updates.appQuits()
     }
 
     /// `kill` goes through applicationWillTerminate too, so remaps and event taps are undone.
@@ -124,9 +123,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         let sections = registry.modules.filter(registry.isRunning).map { (module: $0, items: $0.menuItems()) }
         let tabbed = sections.filter { !$0.items.isEmpty }.map(\.module)
         menuTitleWidth = MenuWidth.widest(of: sections.flatMap(\.items))
-        if let update = updater.menuItem(onFailure: { [weak self] reason in
-            self?.confirm("Could not update Brol", "\(reason)\nThe release page opens instead.", "OK")
-        }) {
+        if let update = updates.menuItem() {
             menu.addItem(update)
             menu.addItem(.separator())
         }
@@ -281,7 +278,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     }
 
     func toggleUpdateCheck() {
-        updater.toggle()
+        updates.toggle()
     }
 
     @objc private func quit() {
