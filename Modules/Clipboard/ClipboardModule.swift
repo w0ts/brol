@@ -25,6 +25,7 @@ public final class ClipboardModule: BrolModule {
     /// True while the standalone app is running: two watchers must not write one store.
     private var isPaused = false
     private var resumeFailure: String?
+    private var handoffFailure: String?
     private var quitObserver: (any NSObjectProtocol)?
 
     public init() {
@@ -56,7 +57,7 @@ public final class ClipboardModule: BrolModule {
     public func menuItems() -> [NSMenuItem] {
         if isPaused {
             let title = resumeFailure.map { "⚠︎ Could not resume: \($0)" } ?? "Paused while Maccy is running"
-            return [NSMenuItem(title: title, action: nil, keyEquivalent: "")]
+            return [NSMenuItem(title: title, action: nil, keyEquivalent: "")] + handoffItems()
         }
         guard engine != nil else { return [] }
         let ignore = item("Ignore New Copies", #selector(toggleIgnoring))
@@ -64,7 +65,13 @@ public final class ClipboardModule: BrolModule {
         return [
             item("Show Clipboard History", #selector(showHistory)),
             ignore,
-        ]
+        ] + handoffItems()
+    }
+
+    private func handoffItems() -> [NSMenuItem] {
+        let fix = item("Fix iPhone Copy and Paste", #selector(restartHandoff))
+        guard let handoffFailure else { return [fix] }
+        return [fix, NSMenuItem(title: "⚠︎ Could not restart: \(handoffFailure)", action: nil, keyEquivalent: "")]
     }
 
     public func connectSettings(open: @escaping @MainActor () -> Void) {
@@ -132,6 +139,17 @@ public final class ClipboardModule: BrolModule {
     @objc private func showHistory() {
         // After the menu has closed, or it would take the focus back.
         DispatchQueue.main.async { [weak self] in self?.engine?.togglePopup() }
+    }
+
+    @objc private func restartHandoff() {
+        do {
+            try HandoffRestart.run()
+            handoffFailure = nil
+        } catch {
+            handoffFailure = error.localizedDescription
+            NSLog("Brol clipboard: could not restart Handoff: %@", error.localizedDescription)
+        }
+        onChange()
     }
 
     @objc private func toggleIgnoring() {

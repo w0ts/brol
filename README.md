@@ -15,7 +15,7 @@ One macOS menu bar app (Swift, macOS 26) that holds several small tools as modul
 | Claude Voice | Claude's spoken alerts: mute, volume and voice replies | [Claude Voice](https://github.com/w0ts/claude-code-voice) |
 | Widgets | Wind, tides, webcams and Claude usage | [My Widgets](https://github.com/w0ts/MyWidgets) |
 | Windows | Move and resize windows with shortcuts and by dragging | [Rectangle](https://github.com/rxhanson/Rectangle) |
-| Clipboard | Clipboard history | [Maccy](https://github.com/p0deje/Maccy) |
+| Clipboard | Clipboard history, and a fix for copy and paste with an iPhone when it stops working | [Maccy](https://github.com/p0deje/Maccy) |
 | Middle Click | A three-finger trackpad tap sends a middle click | Brol |
 | Mouse Gestures | Hold the right button and draw a shape to run a shortcut, a media key or a window action | Brol |
 | Logitech | Unifying and Bolt pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight | Brol, partly ported from [OpenLogi](https://github.com/AprilNEA/OpenLogi) |
