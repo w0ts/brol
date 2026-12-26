@@ -154,6 +154,22 @@ struct DetailsTests {
             == CGRect(x: 370, y: 0, width: 300, height: 770))
     }
 
+    // MARK: Clicks outside
+
+    @Test func aClickInTheMenuBarIsLeftToTheBarsFirst() {
+        var clicks = OutsideClicks()
+        // The end of the click that opened the panel.
+        #expect(clicks.answer(isDown: false, isInMenuBar: true) == .stay)
+        #expect(clicks.answer(isDown: true, isInMenuBar: true) == .stay)
+        #expect(clicks.answer(isDown: false, isInMenuBar: true) == .closeUnlessDone)
+        #expect(clicks.answer(isDown: false, isInMenuBar: true) == .stay)
+    }
+
+    @Test func aClickInAnotherAppClosesAtOnce() {
+        var clicks = OutsideClicks()
+        #expect(clicks.answer(isDown: true, isInMenuBar: false) == .close)
+    }
+
     // MARK: On this Mac
 
     @Test(.timeLimit(.minutes(1)), arguments: Section.allCases) func everySectionReads(section: Section) async throws {

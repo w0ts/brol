@@ -16,9 +16,9 @@ final class StatusItem: NSObject {
     /// What closes the panel: clicks in other apps, clicks in Brol's other windows, and another space.
     private var closers: [Any] = []
     private var spaceChange: NSObjectProtocol?
-    /// When the mouse went down for the click that closed the panel. macOS tells of a click on the bars as one in
-    /// another app first, and then the bars get it too: it must not open the panel again.
-    private var closingClick: TimeInterval?
+    /// Time for the bars to get a click that macOS told of as one in another app.
+    private static let ownClickDelay = Duration.milliseconds(150)
+    private var outsideClicks = OutsideClicks()
     private lazy var side = SidePanel(model: model) { [weak self] app in
         self?.close()
         NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
@@ -48,22 +48,14 @@ final class StatusItem: NSObject {
     }
 
     @objc private func toggle() {
-        let hasClosed = closingClick.map(Self.isLatestClick) ?? false
-        closingClick = nil
         if panel != nil { return close() }
-        guard !isOpening, !hasClosed else { return }
+        guard !isOpening else { return }
         isOpening = true
         Task {
             await model.showDetails()
             isOpening = false
             open()
         }
-    }
-
-    private static func isLatestClick(_ time: TimeInterval) -> Bool {
-        let latest = ProcessInfo.processInfo.systemUptime
-            - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
-        return abs(latest - time) < 0.1
     }
 
     private func open() {
@@ -84,11 +76,9 @@ final class StatusItem: NSObject {
 
     private func watchForClosing() {
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
-        let elsewhere = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] event in
-            MainActor.assumeIsolated {
-                self?.closingClick = event.timestamp
-                self?.close()
-            }
+        outsideClicks = OutsideClicks()
+        let elsewhere = NSEvent.addGlobalMonitorForEvents(matching: [clicks, .leftMouseUp, .rightMouseUp]) { [weak self] event in
+            MainActor.assumeIsolated { self?.clickedOutside(isDown: clicks.contains(.init(type: event.type))) }
         }
         let inBrol = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
             MainActor.assumeIsolated { self?.closeUnlessOwn(event.window) }
@@ -98,6 +88,23 @@ final class StatusItem: NSObject {
         spaceChange = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
+    }
+
+    private func clickedOutside(isDown: Bool) {
+        let pointer = NSEvent.mouseLocation
+        let isInMenuBar = NSScreen.screens.contains {
+            NSMouseInRect(pointer, $0.frame, false) && pointer.y >= $0.visibleFrame.maxY
+        }
+        switch outsideClicks.answer(isDown: isDown, isInMenuBar: isInMenuBar) {
+        case .stay: break
+        case .close: close()
+        case .closeUnlessDone:
+            let open = panel
+            Task {
+                try? await Task.sleep(for: Self.ownClickDelay)
+                if panel === open { close() }
+            }
+        }
     }
 
     /// The bars are left out too: a click there closes the panel by itself.
