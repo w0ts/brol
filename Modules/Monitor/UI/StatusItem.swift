@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// CPU, memory and the battery in the menu bar; a click opens the panel.
+/// CPU, GPU, memory and the battery in the menu bar; a click opens the panel.
 @MainActor
 final class StatusItem: NSObject {
     private let model: MonitorModel

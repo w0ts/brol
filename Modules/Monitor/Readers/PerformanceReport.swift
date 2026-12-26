@@ -1,26 +1,23 @@
 import Foundation
 
-/// Clock speeds, GPU load and shown frames.
+/// Clock speeds and shown frames.
 final class PerformanceReport {
     struct Result {
         var efficiencyGigahertz: Double?
         var performanceGigahertz: Double?
         var gpuGigahertz: Double?
         var gpuClock: Double?
-        var gpuLoad: Double?
         var framesPerSecond: Double?
     }
 
     private static let cpuGroup = "CPU Stats"
-    private static let gpuGroup = "GPU Stats"
-    private static let gpuChannel = "GPUPH"
     private static let displays = ["DCP", "DCP0", "DCPEXT0", "DCPEXT1", "DCPEXT2", "DCPEXT3"]
 
     private let subscription: ReportSubscription
     private let clocks = ClockTables()
 
     init?() {
-        let wanted = [(Self.cpuGroup, "CPU Core Performance States"), (Self.gpuGroup, "GPU Performance States")]
+        let wanted = [(Self.cpuGroup, "CPU Core Performance States"), GPULoadReport.states]
             + Self.displays.map { ($0, "swap") }
         guard let subscription = ReportSubscription(wanted) else { return nil }
         self.subscription = subscription
@@ -40,8 +37,7 @@ final class PerformanceReport {
                 if let clock = item.residency.clock(clocks.performance) { performance.append(clock) }
             case Self.cpuGroup:
                 if let clock = item.residency.clock(clocks.efficiency) { efficiency.append(clock) }
-            case Self.gpuGroup where item.channel == Self.gpuChannel:
-                result.gpuLoad = item.residency.load
+            case GPULoadReport.states.group where item.channel == GPULoadReport.channel:
                 guard let top = clocks.gpu.max(), let clock = item.residency.clock(clocks.gpu) else { continue }
                 result.gpuGigahertz = clock.gigahertz
                 result.gpuClock = clock.gigahertz / top
@@ -58,23 +54,44 @@ final class PerformanceReport {
     }
 }
 
-/// What the parts of the chip use, in watts.
-final class EnergyReport {
-    private static let channels = ["CPU Energy": "CPU", "GPU Energy": "Graphics", "ANE": "Neural Engine"]
+/// How busy the GPU is. Little work, so the menu bar can show it all the time. The driver's own figure is often 0
+/// while frames are drawn.
+final class GPULoadReport {
+    static let states = (group: "GPU Stats", subgroup: "GPU Performance States")
+    static let channel = "GPUPH"
     private let subscription: ReportSubscription
 
     init?() {
-        guard let subscription = ReportSubscription([("Energy Model", nil)]) else { return nil }
+        guard let subscription = ReportSubscription([Self.states]) else { return nil }
+        self.subscription = subscription
+    }
+
+    /// Since the last call; nil the first time.
+    func read() -> Double? {
+        subscription.read(channel: { $0 == Self.channel })?.items.first?.residency.load
+    }
+}
+
+/// What the parts of the chip use, in watts.
+final class EnergyReport {
+    private static let names = ["CPU Energy": "CPU", "GPU Energy": "Graphics", "ANE": "Neural Engine"]
+        .merging(ChipEnergy.names.map { ($0, $0) }) { first, _ in first }
+    private let subscription: ReportSubscription
+
+    init?() {
+        guard let subscription = ReportSubscription(unlisted: ChipEnergy.channels()) ?? ReportSubscription([("Energy Model", nil)])
+        else { return nil }
         self.subscription = subscription
     }
 
     /// Since the last call; empty the first time.
-    func read() -> [Details.Measure] {
-        guard let (items, seconds) = subscription.read(channel: { Self.channels[$0] != nil }) else { return [] }
-        return items.compactMap { item in
-            guard let name = Self.channels[item.channel], let unit = Energy.joules(per: item.unit) else { return nil }
-            return .init(id: name, value: Double(item.number) * unit / seconds, unit: .watts)
+    func read() -> [String: Double] {
+        guard let (items, seconds) = subscription.read(channel: { Self.names[$0] != nil }) else { return [:] }
+        let parts = items.compactMap { item -> (String, Double)? in
+            guard let name = Self.names[item.channel], let unit = Energy.joules(per: item.unit) else { return nil }
+            return (name, Double(item.number) * unit / seconds)
         }
+        return Dictionary(parts, uniquingKeysWith: +)
     }
 }
 

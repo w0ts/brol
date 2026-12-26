@@ -5,6 +5,7 @@ final class Sensors {
         ("Airflow Left", "TaLP"), ("Airflow Right", "TaRF"), ("Palm Rest 1", "Ts0P"), ("Palm Rest 2", "Ts1P"), ("SSD", "TH0x"),
         ("Thunderbolt Left", "TaLT"), ("Thunderbolt Right", "TaRT"), ("Wi-Fi", "TW0P"),
     ]
+    private static let power = [(Power.display, "PDBR"), (Power.adapter, "PDTR"), (Power.total, "PSTR")]
     private static let graphics = ["Tg1U", "Tg1k", "Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k"]
 
     private let smc: SMC
@@ -12,7 +13,7 @@ final class Sensors {
     private let parts: [(name: String, keys: [String])]
     /// A sleeping core gives no temperature; its last one stays.
     private var known: [String: Double] = [:]
-    private var chip: [Details.Measure] = []
+    private var powerLooks: [[String: Double]] = []
 
     init(smc: SMC, performanceCores: Int) {
         self.smc = smc
@@ -30,12 +31,14 @@ final class Sensors {
             + Self.places.map { ($0.0, [$0.1]) }
     }
 
-    func forget() { (known, chip) = ([:], []) }
+    func forget() { (known, powerLooks) = ([:], []) }
 
-    /// Notes the temperatures of the cores that are awake, and what the chip used since the last look.
+    /// Notes the temperatures of the cores that are awake, and what everything used since the last look.
     func look() {
         _ = temperatures()
-        chip = energy?.read() ?? []
+        let sensors = Self.power.compactMap { name, key in smc.value(key).map { (name, $0) } }
+        let now = (energy?.read() ?? [:]).merging(sensors) { chip, _ in chip }
+        powerLooks = (powerLooks + [now]).suffix(Power.looks)
     }
 
     func temperatures() -> [Details.Temperature] {
@@ -48,9 +51,8 @@ final class Sensors {
     }
 
     func power(battery: Double?) -> [Details.Measure] {
-        let all = [battery.map { Details.Measure(id: "Battery", value: $0, unit: .watts) }].compactMap { $0 } + chip
-            + measures([("Display", "PDBR"), ("Power Adapter", "PDTR"), ("Total Power", "PSTR")], .watts)
-        return all.sorted { $0.id < $1.id }
+        (Power.list(powerLooks) + [battery.map { ("Battery", $0) }].compactMap { $0 })
+            .map { .init(id: $0.0, value: $0.1, unit: .watts) }
     }
 
     func currents(battery: Double?) -> [Details.Measure] {

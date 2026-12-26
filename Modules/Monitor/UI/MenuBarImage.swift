@@ -1,23 +1,33 @@
 import AppKit
 
-/// What the menu bar shows: CPU and memory bars, and the battery. Rounded to half points, so that equal values mean
-/// an equal picture: every new image makes the menu bar draw again.
+/// What the menu bar shows: CPU and GPU bars, the memory gauge, and the battery. Rounded to half points, so that
+/// equal values mean an equal picture: every new image makes the menu bar draw again.
 struct MenuBarImage: Equatable {
     private static let bar = NSSize(width: 7, height: 16)
     private static let cell = NSSize(width: 23, height: 12)
     private static let gap: CGFloat = 4
+    private static let gauge: CGFloat = 16
+    private static let gaugeLine: CGFloat = 3.5
+    private static let gaugeGap: CGFloat = 6
+    /// Finer steps do not show on a ring this small.
+    private static let gaugeSteps = 60.0
     private static let batteryGap: CGFloat = 8
     private static let lowBattery = 0.2
     private static let edge: CGFloat = 1.2
 
     private let bars: [Int]
+    /// Where app, wired and compressed memory end on the gauge.
+    private let memoryEnds: [Int]
     private let charge: Int?
     private let state: Reading.Battery.State?
     private let isLow: Bool
 
     init(_ reading: Reading?) {
-        bars = [reading.map { $0.cpu.user + $0.cpu.system } ?? 0, reading?.memory.used ?? 0]
+        bars = [reading.map { $0.cpu.user + $0.cpu.system } ?? 0, reading?.gpu.load ?? 0]
             .map { Self.steps($0, of: Self.bar.height) }
+        let memory = reading?.memory
+        let app = memory?.app ?? 0, wired = memory?.wired ?? 0
+        memoryEnds = [app, app + wired, memory?.used ?? 0].map { Int((min(1, max(0, $0)) * Self.gaugeSteps).rounded()) }
         charge = reading?.battery.map { Self.steps($0.level, of: Self.cell.width - 4) }
         state = reading?.battery?.state
         isLow = reading?.battery.map { $0.state == .onBattery && $0.level <= Self.lowBattery } ?? false
@@ -27,13 +37,15 @@ struct MenuBarImage: Equatable {
 
     /// Not bound to the main actor: AppKit may draw the image on any thread.
     func image() -> NSImage {
-        let barsWidth = 2 * Self.bar.width + Self.gap
-        let width = barsWidth + (charge == nil ? 0 : Self.batteryGap + Self.cell.width + 2)
+        let gaugeX = 2 * Self.bar.width + Self.gap + Self.gaugeGap
+        let gaugesWidth = gaugeX + Self.gauge
+        let width = gaugesWidth + (charge == nil ? 0 : Self.batteryGap + Self.cell.width + 2)
         return NSImage(size: NSSize(width: width, height: Self.bar.height), flipped: false) { _ in
             for (index, step) in bars.enumerated() {
                 drawBar(step, x: CGFloat(index) * (Self.bar.width + Self.gap), color: index == 0 ? NSColor(Tint.blue) : NSColor(Tint.pink))
             }
-            if let charge { drawBattery(charge, x: barsWidth + Self.batteryGap) }
+            drawGauge(x: gaugeX)
+            if let charge { drawBattery(charge, x: gaugesWidth + Self.batteryGap) }
             return true
         }
     }
@@ -48,6 +60,24 @@ struct MenuBarImage: Equatable {
         color.setFill()
         NSRect(x: x, y: 0, width: Self.bar.width, height: CGFloat(step) / 2).fill()
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// Clockwise from the top, as in the panel.
+    private func drawGauge(x: CGFloat) {
+        let centre = NSPoint(x: x + Self.gauge / 2, y: Self.bar.height / 2)
+        func arc(from start: Int, to end: Int, _ color: NSColor) {
+            guard end > start else { return }
+            let path = NSBezierPath()
+            path.appendArc(withCenter: centre, radius: (Self.gauge - Self.gaugeLine) / 2, startAngle: 90 - 360 * Double(start) / Self.gaugeSteps,
+                           endAngle: 90 - 360 * Double(end) / Self.gaugeSteps, clockwise: true)
+            path.lineWidth = Self.gaugeLine
+            color.setStroke()
+            path.stroke()
+        }
+        arc(from: memoryEnds.last ?? 0, to: Int(Self.gaugeSteps), .labelColor.withAlphaComponent(0.25))
+        for (index, tint) in [Tint.blue, Tint.pink, Tint.amber].enumerated() {
+            arc(from: index == 0 ? 0 : memoryEnds[index - 1], to: memoryEnds[index], NSColor(tint))
+        }
     }
 
     private func drawBattery(_ step: Int, x: CGFloat) {

@@ -18,11 +18,21 @@ final class ReportSubscription {
     private var last: (sample: CFDictionary, time: Double)?
 
     /// A group without a subgroup is taken whole.
-    init?(_ wanted: [(group: String, subgroup: String?)]) {
+    convenience init?(_ wanted: [(group: String, subgroup: String?)]) {
         guard let library = Library() else { return nil }
         let found = wanted.compactMap { library.copy($0.group as CFString, $0.subgroup as CFString?, 0, 0, 0)?.takeRetainedValue() }
         guard let channels = found.first else { return nil }
         for more in found.dropFirst() { library.merge(channels, more, nil) }
+        self.init(library, channels)
+    }
+
+    /// Channels that no driver lists.
+    convenience init?(unlisted channels: [NSMutableDictionary]) {
+        guard !channels.isEmpty, let library = Library() else { return nil }
+        self.init(library, NSMutableDictionary(dictionary: ["IOReportChannels": NSMutableArray(array: channels)]))
+    }
+
+    private init?(_ library: Library, _ channels: CFMutableDictionary) {
         var subscribed: Unmanaged<CFMutableDictionary>?
         let subscription = library.subscribe(nil, channels, &subscribed, 0, nil)?.takeRetainedValue()
         subscribed?.release()

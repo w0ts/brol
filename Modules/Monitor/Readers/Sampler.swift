@@ -16,6 +16,7 @@ actor Sampler {
     // Lazy: made here, not on the main thread.
     private lazy var smc = SMC()
     private lazy var report = PerformanceReport()
+    private lazy var gpuReport = GPULoadReport()
     private lazy var kinds = Sampler.coreKinds()
     private let memoryBytes = Double(ProcessInfo.processInfo.physicalMemory)
     private var ticks: [CoreTicks] = []
@@ -37,14 +38,14 @@ actor Sampler {
     }
 
     private func look() -> Reading? {
-        let cpu = cpu()
+        let cpu = cpu(), gpuLoad = gpuReport?.read()
         let diskNow = Self.diskBytes(), networkNow = Self.networkBytes()
         // No rate for one look, as after a disk left, is no reason for its card to go.
         let diskRates = diskNow.map { now in disk.flatMap(now.rates) ?? .init(up: 0, down: 0) }
         let networkRates = networkNow.map { now in network.flatMap(now.rates) ?? .init(up: 0, down: 0) }
         (disk, network) = (diskNow, networkNow)
         guard let cpu, let memory = memory() else { return nil }
-        return Reading(cpu: cpu, gpu: .init(), memory: memory, diskRates: diskRates, network: networkRates, battery: Self.battery())
+        return Reading(cpu: cpu, gpu: .init(load: gpuLoad), memory: memory, diskRates: diskRates, network: networkRates, battery: Self.battery())
     }
 
     private func addDetails(to reading: inout Reading) {
@@ -53,9 +54,9 @@ actor Sampler {
         reading.cpu.efficiencyGigahertz = clocks?.efficiencyGigahertz
         reading.cpu.performanceGigahertz = clocks?.performanceGigahertz
         reading.cpu.celsius = smc?.cpuCelsius
+        let gpuLoad = reading.gpu.load
         reading.gpu = gpu()
-        // The driver's own figure is often 0 while frames are drawn.
-        reading.gpu.load = clocks?.gpuLoad ?? reading.gpu.load
+        reading.gpu.load = gpuLoad ?? reading.gpu.load
         reading.gpu.gigahertz = clocks?.gpuGigahertz
         reading.gpu.clock = clocks?.gpuClock
         reading.gpu.framesPerSecond = clocks?.framesPerSecond

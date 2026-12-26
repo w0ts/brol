@@ -115,6 +115,33 @@ enum Energy {
     static func joules(per unit: String) -> Double? { ["mJ": 1e-3, "uJ": 1e-6, "nJ": 1e-9][unit] }
 }
 
+/// The power list: the parts, what is left of the total, the total, and where it comes from.
+enum Power {
+    static let display = "Display", total = "Total Power", adapter = "Power Adapter", rest = "Everything Else"
+    /// How many looks a second apart to average. The controller gives the total a second after the adapter's power, so
+    /// single looks do not add up when the power changes.
+    static let looks = 5
+    private static let parts = ["CPU", "Graphics", "Neural Engine", "Memory", display]
+
+    static func list(_ looks: [[String: Double]]) -> [(String, Double)] {
+        func mean(_ name: String) -> Double? {
+            let values = looks.compactMap { $0[name] }
+            return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+        }
+        let known = parts.compactMap { part -> (String, Double)? in
+            let value = part == "Memory" ? [mean(part), mean("Memory Controller")].compactMap { $0 } : [mean(part)].compactMap { $0 }
+            guard !value.isEmpty else { return nil }
+            let sum = value.reduce(0, +)
+            // A CPU that uses nothing is a counter that does not count.
+            return part == "CPU" && sum <= 0 ? nil : (part, sum)
+        }
+        guard let whole = mean(total) else { return known }
+        let isComplete = known.contains { $0.0 == "CPU" }
+        let left = isComplete ? [(rest, max(0, whole - known.reduce(0) { $0 + $1.1 }))] : []
+        return known + left + [(total, whole)] + [mean(adapter).map { (adapter, $0) }].compactMap { $0 }
+    }
+}
+
 enum CoreSensors {
     /// Three sensors (low, middle, high) per point, two points per core, and per cluster three more points that belong
     /// to no core: how an M4 Max with 12 performance cores lists them, measured. nil for any other number of sensors.

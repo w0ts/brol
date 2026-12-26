@@ -1,4 +1,4 @@
-Brol's System Monitor reads fans, temperatures, clock speeds and frames the way these two projects do.
+Brol's System Monitor reads fans, temperatures, clock speeds, frames and the chip's power the way these two projects do.
 
 Stats (https://github.com/exelban/stats)
 
