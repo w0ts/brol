@@ -53,6 +53,8 @@ targets:
         buildPhase: resources
       - path: Modules/Logitech/Logitech-NOTICE.txt
         buildPhase: resources
+      - path: Modules/Monitor/Monitor-NOTICE.txt
+        buildPhase: resources
     dependencies:
       - package: BrolKit
         product: BrolModules

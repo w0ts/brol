@@ -21,6 +21,7 @@ One macOS menu bar app (Swift, macOS 26) that holds several small tools as modul
 | Logitech | Unifying and Bolt pairing, a wheel that stays in ratchet, battery warnings and keyboard backlight | Brol, partly ported from [OpenLogi](https://github.com/AprilNEA/OpenLogi) |
 | Backups | Is everything backed up? An rclone sync, Time Machine and servers over ssh, with a notification when not | Brol |
 | Cleanup | What can go when the disk fills up: build folders, caches, merged worktrees, Time Machine's snapshots. You pick | Brol |
+| System Monitor | CPU, GPU, memory, disk, network, fans and battery in one panel, with live bars in the menu bar | Brol, sensors read as in [Stats](https://github.com/exelban/stats) and [macmon](https://github.com/vladkens/macmon) |
 
 Pairing with a Logi Bolt receiver has only been tested against a simulated receiver so far, not on real hardware.
 
