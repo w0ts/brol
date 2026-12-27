@@ -14,6 +14,16 @@ struct BatteryTests {
         #expect(Wording.batteryTitle(.init(level: 0.79, state: .notCharging)) == "79%")
     }
 
+    @Test func powerIntoTheBatteryIsCharging() {
+        let late = Reading.Battery(level: 0.08, state: .notCharging)
+        #expect(late.charging(at: 55) == .init(level: 0.08, state: .charging))
+        #expect(late.charging(at: 0.3) == late)
+        #expect(late.charging(at: -10) == late)
+        #expect(late.charging(at: nil) == late)
+        let onBattery = Reading.Battery(level: 0.5, state: .onBattery, minutes: 161)
+        #expect(onBattery.charging(at: 55) == onBattery)
+    }
+
     @Test func thePanelSaysWhatTheTimeMeans() {
         #expect(Wording.batteryDetail(.init(level: 0.5, state: .onBattery, minutes: 161)) == "50% · On Battery · 2:41 left")
         #expect(Wording.batteryDetail(.init(level: 0.5, state: .charging, minutes: 40)) == "50% · Charging · 0:40 until full")

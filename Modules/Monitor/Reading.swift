@@ -68,6 +68,15 @@ struct Reading: Equatable, Sendable {
         var state: State
         /// Until empty on battery, until full while charging. nil while macOS still works it out.
         var minutes: Int?
+
+        /// More than this into the battery is charging.
+        private static let leastWatts = 1.0
+
+        /// macOS can still say "not charging" while the battery already takes 55 W (seen 2026-12-27): the sensor is right.
+        func charging(at watts: Double?) -> Battery {
+            guard state == .notCharging, let watts, watts > Self.leastWatts else { return self }
+            return Battery(level: level, state: .charging)
+        }
     }
 
     var cpu: CPU

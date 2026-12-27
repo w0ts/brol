@@ -45,7 +45,7 @@ actor Sampler {
         let networkRates = networkNow.map { now in network.flatMap(now.rates) ?? .init(up: 0, down: 0) }
         (disk, network) = (diskNow, networkNow)
         guard let cpu, let memory = memory() else { return nil }
-        return Reading(cpu: cpu, gpu: .init(load: gpuLoad), memory: memory, diskRates: diskRates, network: networkRates, battery: Self.battery())
+        return Reading(cpu: cpu, gpu: .init(load: gpuLoad), memory: memory, diskRates: diskRates, network: networkRates, battery: battery())
     }
 
     private func addDetails(to reading: inout Reading) {
@@ -194,6 +194,12 @@ actor Sampler {
         guard !counts.isEmpty else { return nil }
         return ByteCount(up: counts.reduce(0) { $0 &+ $1.0 }, down: counts.reduce(0) { $0 &+ $1.1 },
                          time: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func battery() -> Reading.Battery? {
+        guard let battery = Self.battery() else { return nil }
+        // The sensor is only asked when its answer counts.
+        return battery.state == .notCharging ? battery.charging(at: smc?.batteryWatts) : battery
     }
 
     static func battery() -> Reading.Battery? {
