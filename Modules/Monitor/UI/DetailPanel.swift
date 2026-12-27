@@ -113,7 +113,6 @@ struct DetailPanel: View {
     @ViewBuilder private var sensors: some View {
         TemperaturesCard(temperatures: details?.temperatures ?? [])
         power
-        ListCard(title: "AMPERAGE", items: details?.currents ?? []) { Row($0.id, Wording.measure($0)) }
         if let fans = details?.fans, !fans.isEmpty { Card { FansLine(fans: fans) } }
         ListCard(title: "VOLTAGE", items: details?.voltages ?? []) { Row($0.id, Wording.measure($0)) }
         Card {

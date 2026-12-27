@@ -53,7 +53,6 @@ actor DetailReader {
             details.temperatures = sensors?.temperatures() ?? []
             details.power = sensors?.power(ports: USBPorts.read())
             details.isMeasuringPower = sensors?.isMeasuringPower ?? false
-            details.currents = sensors?.currents(battery: battery?.amperes) ?? []
             details.voltages = sensors?.voltages(battery: battery?.volts) ?? []
             details.fans = smc?.fans ?? []
         case .battery:
@@ -209,9 +208,7 @@ actor DetailReader {
                let new = (cells?["DesignCapacity"] as? NSNumber)?.doubleValue, new > 0 {
                 battery.health = min(1, now / new)
             }
-            if let volts = number("Voltage")?.doubleValue, let amperes = number("InstantAmperage")?.int64Value {
-                (battery.volts, battery.amperes) = (volts / 1_000, Double(amperes) / 1_000)
-            }
+            battery.volts = number("Voltage").map { $0.doubleValue / 1_000 }
             return battery
         }.first
     }

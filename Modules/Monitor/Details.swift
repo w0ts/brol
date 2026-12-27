@@ -55,7 +55,7 @@ struct Details: Equatable, Sendable {
     }
 
     struct Measure: Equatable, Sendable, Identifiable {
-        enum Unit: String, Sendable { case watts = "W", amperes = "A", volts = "V" }
+        enum Unit: String, Sendable { case watts = "W", volts = "V" }
         let id: String
         let value: Double
         let unit: Unit
@@ -90,7 +90,6 @@ struct Details: Equatable, Sendable {
         var health: Double?
         var cycles: Int?
         var celsius: Double?
-        var amperes: Double?
         var volts: Double?
     }
 
@@ -108,7 +107,6 @@ struct Details: Equatable, Sendable {
     var power: PowerUse?
     /// What was used takes two looks to know.
     var isMeasuringPower = false
-    var currents: [Measure] = []
     var voltages: [Measure] = []
     var fans: [Fan] = []
     var battery: Details.Battery?
