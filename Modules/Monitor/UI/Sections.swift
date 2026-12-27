@@ -8,20 +8,21 @@ struct CPUSection: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            Header("CPU", detail: [Wording.gigahertz(cpu.gigahertz), Wording.degrees(cpu.celsius)]
-                .compactMap { $0 }.joined(separator: ", "))
-            LoadGraph(values: history).frame(height: 70)
-                .overlay(alignment: .topLeading) {
-                    if !cpu.loadAverages.isEmpty {
-                        Text("Load  " + cpu.loadAverages.map(Wording.load).joined(separator: "  "))
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .padding(.trailing, 4)
-                            // To stay readable over high bars.
-                            .background(.background.opacity(0.7), in: .rect(cornerRadius: 3))
-                            .help("Load average over 1, 5 and 15 minutes")
-                    }
+            HStack(spacing: 0) {
+                Text("CPU").foregroundStyle(Tint.blue)
+                Spacer(minLength: 4)
+                if !cpu.loadAverages.isEmpty {
+                    Text("Load  " + cpu.loadAverages.map(Wording.load).joined(separator: "  "))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .minimumScaleFactor(0.8)
+                        .help("Load average over 1, 5 and 15 minutes")
+                    Spacer(minLength: 4)
                 }
+                Text([Wording.gigahertz(cpu.gigahertz), Wording.degrees(cpu.celsius)].compactMap { $0 }.joined(separator: ", "))
+            }
+            .lineLimit(1)
+            LoadGraph(values: history).frame(height: 70)
             HStack(spacing: 14) {
                 Legend("User", Tint.blue, value: Wording.percent(cpu.user))
                 Legend("System", Tint.pink, value: Wording.percent(cpu.system))
