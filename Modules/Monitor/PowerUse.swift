@@ -55,7 +55,7 @@ struct PowerUse: Equatable, Sendable {
         self.ports = ports.filter { $0.device != nil || ($0.watts ?? 0) > 0 }
         adapter = mean(Name.adapter).flatMap { $0 > Self.least ? $0 : nil }
         battery = mean(Name.battery)
-        // The controller's own total comes a second late, and holds what goes into the battery.
+        // The controller's own total is the same, a second late (measured with and without an adapter).
         total = if let battery, mean(Name.adapter) != nil { max(0, (adapter ?? 0) - battery) } else { mean(Name.total) }
         rest = nil
         if let own, cpu != nil { rest = max(0, own - parts.reduce(0) { $0 + $1.watts }) }
