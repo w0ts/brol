@@ -73,12 +73,11 @@ struct TemperaturesCard: View {
             Card {
                 VStack(spacing: 0) {
                     line(Text("TEMPERATURE").foregroundStyle(Tint.blue), low: Text("Min").foregroundStyle(.secondary), mean: Text("Mean"),
-                         high: Text("Max").foregroundStyle(.secondary), ring: Ring(0, thickness: 2).opacity(0))
+                         high: Text("Max").foregroundStyle(.secondary))
                     ForEach(temperatures) { group in
                         let limits = HeatLimits.limits(of: group.id)
                         line(Text(group.id), low: degrees(group.range?.lowerBound, limits), mean: degrees(group.mean, limits, none: "Asleep"),
-                             high: degrees(group.range?.upperBound, limits),
-                             ring: Ring((group.mean ?? 0) / 100, color: color(group.mean ?? 0, limits), thickness: 2))
+                             high: degrees(group.range?.upperBound, limits))
                             .help("Warm from \(Int(limits.warm))°, hot from \(Int(limits.hot))°")
                     }
                 }
@@ -98,14 +97,13 @@ struct TemperaturesCard: View {
         Text(Wording.degrees(celsius) ?? none).foregroundStyle(celsius.map { color($0, limits) } ?? .primary)
     }
 
-    private func line(_ name: some View, low: some View, mean: some View, high: some View, ring: some View) -> some View {
+    private func line(_ name: some View, low: some View, mean: some View, high: some View) -> some View {
         HStack(spacing: 0) {
             name.lineLimit(1)
             Spacer(minLength: 4)
             low.frame(width: Self.column, alignment: .trailing)
             mean.fixedSize().frame(width: Self.column, alignment: .trailing)
             high.frame(width: Self.column, alignment: .trailing)
-            ring.frame(width: 12, height: 12).padding(.leading, 6)
         }
     }
 }
