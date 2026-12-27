@@ -87,7 +87,7 @@ let clipboardTargets: [Target] = [
 // MARK: - Package
 
 /// Updates, installing and the release's packaging, shared by the w0ts apps.
-let macAppKit = Package.Dependency.package(url: "https://github.com/w0ts/mac-app-kit", exact: "1.1.0")
+let macAppKit = Package.Dependency.package(url: "https://github.com/w0ts/mac-app-kit", exact: "1.1.1")
 
 /// Rectangle's pinned MASShortcut, with a patch so that it leaves other modules' hot keys alone.
 let masShortcut = Package.Dependency.package(path: "Vendor/MASShortcut")
