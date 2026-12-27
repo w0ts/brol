@@ -63,7 +63,7 @@ struct FansLine: View {
     }
 }
 
-/// A line for each kind of sensor: the coolest, the mean and the hottest.
+/// A line for each kind of sensor: the coolest, the mean and the hottest, in the color of how hot that is for the part.
 struct TemperaturesCard: View {
     private static let column: CGFloat = 36
     let temperatures: [Details.Temperature]
@@ -72,25 +72,40 @@ struct TemperaturesCard: View {
         if !temperatures.isEmpty {
             Card {
                 VStack(spacing: 0) {
-                    line(Text("TEMPERATURE").foregroundStyle(Tint.blue), "Min", "Mean", "Max", level: nil)
+                    line(Text("TEMPERATURE").foregroundStyle(Tint.blue), low: Text("Min").foregroundStyle(.secondary), mean: Text("Mean"),
+                         high: Text("Max").foregroundStyle(.secondary), ring: Ring(0, thickness: 2).opacity(0))
                     ForEach(temperatures) { group in
-                        line(Text(group.id), Wording.degrees(group.range?.lowerBound), Wording.degrees(group.mean) ?? "Asleep",
-                             Wording.degrees(group.range?.upperBound), level: (group.mean ?? 0) / 100)
+                        let limits = HeatLimits.limits(of: group.id)
+                        line(Text(group.id), low: degrees(group.range?.lowerBound, limits), mean: degrees(group.mean, limits, none: "Asleep"),
+                             high: degrees(group.range?.upperBound, limits),
+                             ring: Ring((group.mean ?? 0) / 100, color: color(group.mean ?? 0, limits), thickness: 2))
+                            .help("Warm from \(Int(limits.warm))°, hot from \(Int(limits.hot))°")
                     }
                 }
             }
         }
     }
 
-    private func line(_ name: some View, _ low: String?, _ mean: String, _ high: String?, level: Double?) -> some View {
+    private func color(_ celsius: Double, _ limits: HeatLimits) -> Color {
+        switch limits.heat(of: celsius) {
+        case .cool: Tint.blue
+        case .warm: Tint.orange
+        case .hot: Tint.red
+        }
+    }
+
+    private func degrees(_ celsius: Double?, _ limits: HeatLimits, none: String = "") -> some View {
+        Text(Wording.degrees(celsius) ?? none).foregroundStyle(celsius.map { color($0, limits) } ?? .primary)
+    }
+
+    private func line(_ name: some View, low: some View, mean: some View, high: some View, ring: some View) -> some View {
         HStack(spacing: 0) {
             name.lineLimit(1)
             Spacer(minLength: 4)
-            Text(low ?? "").foregroundStyle(.secondary).frame(width: Self.column, alignment: .trailing)
-            Text(mean).fixedSize().frame(width: Self.column, alignment: .trailing)
-            Text(high ?? "").foregroundStyle(.secondary).frame(width: Self.column, alignment: .trailing)
-            // Without a level only the room for it, so that the columns line up.
-            Ring(level ?? 0, thickness: 2).frame(width: 12, height: 12).padding(.leading, 6).opacity(level == nil ? 0 : 1)
+            low.frame(width: Self.column, alignment: .trailing)
+            mean.fixedSize().frame(width: Self.column, alignment: .trailing)
+            high.frame(width: Self.column, alignment: .trailing)
+            ring.frame(width: 12, height: 12).padding(.leading, 6)
         }
     }
 }

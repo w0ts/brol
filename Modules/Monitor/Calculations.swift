@@ -104,6 +104,29 @@ enum Temperatures {
     }
 }
 
+/// From where on a part is warm, and hot. Apple gives no limits but the battery's surroundings (35°); these are Brol's
+/// own, from what is usual: chips slow down near 100°, SSDs near 70° to 80°, and skin finds 42° hot.
+struct HeatLimits: Equatable, Sendable {
+    enum Heat: Sendable { case cool, warm, hot }
+
+    let warm: Double
+    let hot: Double
+
+    func heat(of celsius: Double) -> Heat { celsius >= hot ? .hot : celsius >= warm ? .warm : .cool }
+
+    static func limits(of kind: String) -> HeatLimits {
+        switch kind {
+        case "Battery": .init(warm: 35, hot: 45)
+        case "Palm Rest": .init(warm: 36, hot: 42)
+        case "Airflow": .init(warm: 50, hot: 65)
+        case "SSD", "Thunderbolt": .init(warm: 50, hot: 70)
+        case "Wi-Fi": .init(warm: 60, hot: 80)
+        // The cores and the graphics.
+        default: .init(warm: 70, hot: 95)
+        }
+    }
+}
+
 enum Fans {
     /// Where the speed is between the fan's idle speed and its maximum.
     static func level(speed: Double, idle: Double, maximum: Double) -> Double? {

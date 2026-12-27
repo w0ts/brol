@@ -7,6 +7,9 @@ enum Tint {
     static let green = Color(red: 0.12, green: 0.62, blue: 0.33)
     static let teal = Color(red: 0.06, green: 0.62, blue: 0.56)
     static let purple = Color(red: 0.51, green: 0.31, blue: 0.87)
+    /// Dark enough for numbers on a light panel, light enough on a dark one.
+    static let orange = Color(red: 0.85, green: 0.42, blue: 0)
+    static let red = Color(red: 0.88, green: 0.16, blue: 0.18)
     static let gray = Color(white: 0.56)
     static let track = Color.primary.opacity(0.2)
 }
