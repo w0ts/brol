@@ -77,9 +77,9 @@ struct DetailsTests {
         #expect(Details.Temperature(id: "Asleep", celsius: []).mean == nil)
     }
 
-    @Test(arguments: [("Battery", 34.0, HeatLimits.Heat.cool), ("Battery", 40, .warm), ("Battery", 45, .hot), ("Graphics", 45, .cool),
-                      ("CPU Performance Cores", 70, .warm), ("CPU Performance Cores", 96, .hot), ("SSD", 71, .hot)])
-    func heatDependsOnThePart(kind: String, celsius: Double, heat: HeatLimits.Heat) {
+    @Test(arguments: [("Battery", 20.0, 0.0), ("Battery", 40, 0.75), ("Battery", 45, 1), ("Graphics", 45, 0), ("Graphics", 57.5, 0.25),
+                      ("CPU Performance Cores", 70, 0.5), ("CPU Performance Cores", 96, 1), ("SSD", 71, 1)])
+    func heatDependsOnThePart(kind: String, celsius: Double, heat: Double) {
         #expect(HeatLimits.limits(of: kind).heat(of: celsius) == heat)
     }
 

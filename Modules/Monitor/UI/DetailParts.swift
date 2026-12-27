@@ -85,16 +85,8 @@ struct TemperaturesCard: View {
         }
     }
 
-    private func color(_ celsius: Double, _ limits: HeatLimits) -> Color {
-        switch limits.heat(of: celsius) {
-        case .cool: Tint.blue
-        case .warm: Tint.orange
-        case .hot: Tint.red
-        }
-    }
-
     private func degrees(_ celsius: Double?, _ limits: HeatLimits, none: String = "") -> some View {
-        Text(Wording.degrees(celsius) ?? none).foregroundStyle(celsius.map { color($0, limits) } ?? .primary)
+        Text(Wording.degrees(celsius) ?? none).foregroundStyle(celsius.map { Tint.heat(limits.heat(of: $0)) } ?? .primary)
     }
 
     private func line(_ name: some View, low: some View, mean: some View, high: some View) -> some View {

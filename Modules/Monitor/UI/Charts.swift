@@ -12,6 +12,17 @@ enum Tint {
     static let red = Color(red: 0.88, green: 0.16, blue: 0.18)
     static let gray = Color(white: 0.56)
     static let track = Color.primary.opacity(0.2)
+
+    /// Through green and amber: blue mixed with orange is a gray.
+    private static let heats: [(heat: Double, color: Color)] = [(0, blue), (0.15, teal), (0.3, green), (0.4, amber), (0.5, orange), (1, red)]
+
+    /// `heat` from 0, cool, to 1, hot.
+    static func heat(_ heat: Double) -> Color {
+        guard let next = heats.firstIndex(where: { $0.heat >= heat }) else { return red }
+        guard next > 0 else { return blue }
+        let (low, high) = (heats[next - 1], heats[next])
+        return low.color.mix(with: high.color, by: (heat - low.heat) / (high.heat - low.heat))
+    }
 }
 
 /// A ring filled clockwise from the top, by one or more parts that follow each other.
