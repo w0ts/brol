@@ -59,7 +59,7 @@ final class Sensors {
     var isMeasuringPower: Bool { powerLooks.count < 2 }
 
     func power(ports: [Details.Port]) -> PowerUse {
-        isMeasuringPower ? .placeholder(ports: ports) : PowerUse(looks: powerLooks, ports: ports)
+        isMeasuringPower ? .placeholder(sensors: powerLooks.last ?? [:], ports: ports) : PowerUse(looks: powerLooks, ports: ports)
     }
 
     func voltages(battery: Double?) -> [Details.Measure] {

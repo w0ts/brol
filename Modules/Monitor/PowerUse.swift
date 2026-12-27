@@ -87,9 +87,9 @@ struct PowerUse: Equatable, Sendable {
         return (looks.dropLast() + [before].compactMap { $0 } + [now]).suffix(Self.looks)
     }
 
-    /// As high as the real one, to keep its place while it is measured.
-    static func placeholder(ports: [Details.Port]) -> PowerUse {
-        let names = [Name.cpu, Name.efficiency, Name.performance, Name.graphics, Name.memory, Name.neural,Name.display, Name.chip, Name.adapter, Name.battery]
-        return PowerUse(looks: [Dictionary(uniqueKeysWithValues: names.map { ($0, 1.0) })], ports: ports)
+    /// As high as the real one, to keep its place while it is measured. What flows is real: `sensors` tell it at the first look.
+    static func placeholder(sensors: [String: Double], ports: [Details.Port]) -> PowerUse {
+        let names = [Name.cpu, Name.efficiency, Name.performance, Name.graphics, Name.memory, Name.neural, Name.display, Name.chip]
+        return PowerUse(looks: [Dictionary(uniqueKeysWithValues: names.map { ($0, 1.0) }).merging(sensors) { $1 }], ports: ports)
     }
 }

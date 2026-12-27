@@ -56,6 +56,7 @@ final class MonitorModel {
         // Looks at once, and often from now on.
         watchProcesses()
         if let sample = await sampler.read(detailed: true) { show(sample) }
+        await detailReader.lookAfresh()
         let first = if let section { await detailReader.read(section) } else { Details?.none }
         // Stopped in the meantime.
         guard loop != nil else { return }
@@ -85,7 +86,7 @@ final class MonitorModel {
                     guard !Task.isCancelled, let self else { return }
                     self.details = details
                     onDetails()
-                    do { try await Task.sleep(for: Self.detailPeriod) } catch { return }
+                    do { try await Task.sleep(for: details.isMeasuringPower ? Self.secondLook : Self.detailPeriod) } catch { return }
                 }
             }
         }
@@ -124,10 +125,12 @@ final class MonitorModel {
     private func watchSensors() {
         sensorLoop?.cancel()
         sensorLoop = Task { [detailReader] in
-            await detailReader.forget()
+            // `showDetails` took the first look.
+            var pause = Self.secondLook
             while !Task.isCancelled {
+                do { try await Task.sleep(for: pause) } catch { return }
                 await detailReader.lookAround()
-                do { try await Task.sleep(for: Self.period) } catch { return }
+                pause = Self.period
             }
         }
     }

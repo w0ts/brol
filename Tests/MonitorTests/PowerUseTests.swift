@@ -101,11 +101,14 @@ struct PowerUseTests {
 
     @Test func thePlaceholderHasTheSameLines() {
         let real = PowerUse(looks: [Self.look.merging(PowerUse.byCoreType([1, 1])) { $1 }], ports: [Self.phone])
-        let empty = PowerUse.placeholder(ports: [Self.phone])
+        let empty = PowerUse.placeholder(sensors: ["Power Adapter": 83, "Battery": 55, "Display": 3], ports: [Self.phone])
         #expect(empty.parts.map(\.id) == real.parts.map(\.id))
         #expect(empty.chip.map(\.id) == real.chip.map(\.id))
         #expect(empty.rest != nil)
-        #expect(empty.battery != nil && empty.total != nil)
+        // What flows is known before the rest.
+        #expect(empty.adapter == 83)
+        #expect(empty.battery == 55)
+        #expect(empty.own == 27)
     }
 
     // MARK: Arrows

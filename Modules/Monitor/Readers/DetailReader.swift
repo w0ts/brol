@@ -23,10 +23,11 @@ actor DetailReader {
     private var pages: ByteCount?
     private var paging: Reading.Rates?
 
-    /// Before a new look at the panel: what is known about the sensors is from before it was closed.
-    func forget() {
+    /// The first look for a panel that opens: what is known about the sensors is from before it was closed.
+    func lookAfresh() {
         (pages, paging) = (nil, nil)
         sensors?.forget()
+        lookAround()
     }
 
     func read(_ section: Section) async -> Details {

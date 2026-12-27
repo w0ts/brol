@@ -54,6 +54,22 @@ struct PanelTests {
         #expect(model.details?.processes != nil)
     }
 
+    /// The flow is there when the panel opens, and what each part uses well before a second is over.
+    @Test func thePowerDoesNotKeepOneWaiting() async throws {
+        let model = MonitorModel()
+        model.start()
+        defer { model.stop() }
+        while model.reading == nil { try await Task.sleep(for: .milliseconds(50)) }
+        await model.showDetails(of: .battery)
+        // A Mac without these sensors, as a virtual one.
+        guard let first = model.details?.power, first.battery != nil else { return }
+        #expect(first.own != nil)
+        let opened = ContinuousClock.now
+        while model.details?.isMeasuringPower != false { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(ContinuousClock.now - opened < .seconds(1))
+        #expect(model.details?.power?.parts.contains { $0.id == PowerUse.Name.cpu && $0.watts > 0 } == true)
+    }
+
     @Test func pausesWhileTheDisplaysAreOff() {
         let center = NotificationCenter()
         var heard: [String] = []

@@ -8,6 +8,7 @@ struct PowerCard: View {
     private static let mostPorts = 4
 
     let power: PowerUse
+    /// Of the list: what flows is known at once.
     let isMeasuring: Bool
     /// nil on a Mac without one.
     let battery: Reading.Battery?
@@ -35,14 +36,14 @@ struct PowerCard: View {
 
     private var sources: some View {
         HStack(spacing: 0) {
-            FlowBox(name: "Adapter", value: power.adapter.map(text) ?? "None", color: Tint.green, isOff: power.adapter == nil).frame(width: Self.box.width)
-            FlowLink(watts: isMeasuring ? 0 : power.adapter ?? 0, color: Tint.green) { [CGPoint(x: 0, y: $0.height / 2), CGPoint(x: $0.width, y: $0.height / 2)] }
-            FlowBox(name: "This Mac", value: power.own.map(text) ?? "–", color: Tint.blue).frame(width: Self.box.width)
+            FlowBox(name: "Adapter", value: power.adapter.map(Self.watts) ?? "None", color: Tint.green, isOff: power.adapter == nil).frame(width: Self.box.width)
+            FlowLink(watts: power.adapter ?? 0, color: Tint.green) { [CGPoint(x: 0, y: $0.height / 2), CGPoint(x: $0.width, y: $0.height / 2)] }
+            FlowBox(name: "This Mac", value: power.own.map(Self.watts) ?? "–", color: Tint.blue).frame(width: Self.box.width)
             if let flow = power.battery {
                 let ends: (CGSize) -> [CGPoint] = { [CGPoint(x: 0, y: $0.height / 2), CGPoint(x: $0.width, y: $0.height / 2)] }
                 let color = flow > 0 ? Tint.green : Tint.amber
-                FlowLink(watts: isMeasuring ? 0 : abs(flow), color: color) { flow > 0 ? ends($0) : ends($0).reversed() }
-                FlowBox(name: "Battery", value: text(abs(flow)), color: color, isOff: abs(flow) < PowerUse.least).frame(width: Self.box.width)
+                FlowLink(watts: abs(flow), color: color) { flow > 0 ? ends($0) : ends($0).reversed() }
+                FlowBox(name: "Battery", value: Self.watts(abs(flow)), color: color, isOff: abs(flow) < PowerUse.least).frame(width: Self.box.width)
             }
         }
         .frame(height: Self.box.height)
@@ -55,13 +56,13 @@ struct PowerCard: View {
             let box = ports.count == 1 ? Self.box.width : (width - Self.gap * (count - 1)) / count
             let centers = ports.indices.map { ports.count == 1 ? middle(of: width) : CGFloat($0) * (box + Self.gap) + box / 2 }
             ForEach(Array(zip(ports, centers)), id: \.0.id) { port, center in
-                FlowLink(watts: isMeasuring ? 0 : port.watts ?? 0, color: Tint.purple) { size in
+                FlowLink(watts: port.watts ?? 0, color: Tint.purple) { size in
                     let start = middle(of: width), turn: CGFloat = 10
                     return abs(center - start) < 1 ? [CGPoint(x: start, y: 0), CGPoint(x: start, y: size.height)]
                         : [CGPoint(x: start, y: 0), CGPoint(x: start, y: turn), CGPoint(x: center, y: turn), CGPoint(x: center, y: size.height)]
                 }
                 .frame(height: 28)
-                FlowBox(name: port.device ?? port.name, value: port.watts.map(text) ?? "–", color: Tint.purple)
+                FlowBox(name: port.device ?? port.name, value: port.watts.map(Self.watts) ?? "–", color: Tint.purple)
                     .frame(width: box, height: Self.box.height)
                     .position(x: center, y: 28 + Self.box.height / 2)
                     .help("USB port \(port.name)")
@@ -144,8 +145,10 @@ struct PowerCard: View {
     private func swatch(_ color: Color) -> some View { color.frame(width: 8, height: 8).clipShape(.rect(cornerRadius: 2)) }
 
     private func text(_ watts: Double) -> String {
-        isMeasuring ? "–" : Wording.measure(.init(id: "", value: watts, unit: .watts))
+        isMeasuring ? "–" : Self.watts(watts)
     }
+
+    private static func watts(_ value: Double) -> String { Wording.measure(.init(id: "", value: value, unit: .watts)) }
 }
 
 /// A bar divided by the parts' shares.
