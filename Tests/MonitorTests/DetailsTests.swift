@@ -51,25 +51,6 @@ struct DetailsTests {
         #expect(top.first?.rates == .init(up: 5, down: 2))
     }
 
-    // MARK: Power
-
-    @Test func thePartsAddUpToTheTotal() throws {
-        let look = ["CPU": 8.0, "Graphics": 0.5, "Neural Engine": 0, "Memory": 1.5, "Memory Controller": 2.5,
-                    "Display": 12.5, "Total Power": 40, "Power Adapter": 44]
-        let list = Power.list([look, look.merging(["Total Power": 44]) { $1 }])
-        #expect(list.map(\.0) == ["CPU", "Graphics", "Neural Engine", "Memory", "Display", "Everything Else", "Total Power", "Power Adapter"])
-        let values = Dictionary(uniqueKeysWithValues: list)
-        #expect(values["Memory"] == 4)
-        #expect(values["Total Power"] == 42)
-        #expect(values["Everything Else"] == 17)
-    }
-
-    /// As on a macOS that moved the counter: no 0 W, and no rest that hides it.
-    @Test func aCPUWithoutACounterIsLeftOut() {
-        #expect(Power.list([["CPU": 0, "Display": 12, "Total Power": 40]]).map(\.0) == ["Display", "Total Power"])
-        #expect(Power.list([]).isEmpty)
-    }
-
     // MARK: USB ports
 
     @Test func portsShowWhatIsPluggedInAndItsPower() {
@@ -91,12 +72,6 @@ struct DetailsTests {
         #expect(cores.mean == 55)
         #expect(Details.Temperature(id: "SSD", celsius: [28]).range == nil)
         #expect(Details.Temperature(id: "Asleep", celsius: []).mean == nil)
-    }
-
-    /// The placeholder is as high as the list that takes its place.
-    @Test func theWholePowerListHasItsNames() {
-        let look = Dictionary(uniqueKeysWithValues: (Power.names).map { ($0, 1.0) })
-        #expect(Power.list([look]).map(\.0) + [Power.battery] == Power.names)
     }
 
     @Test func performanceCoresOfAnM4Max() throws {

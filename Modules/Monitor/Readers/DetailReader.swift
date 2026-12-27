@@ -51,21 +51,19 @@ actor DetailReader {
         case .sensors:
             let battery = battery()
             details.temperatures = sensors?.temperatures() ?? []
-            details.power = sensors?.power(battery: battery?.watts) ?? []
+            details.power = sensors?.power(ports: USBPorts.read())
             details.isMeasuringPower = sensors?.isMeasuringPower ?? false
             details.currents = sensors?.currents(battery: battery?.amperes) ?? []
             details.voltages = sensors?.voltages(battery: battery?.volts) ?? []
             details.fans = smc?.fans ?? []
-            details.ports = USBPorts.read()
         case .battery:
-            let battery = battery()
-            details.battery = battery
-            details.power = sensors?.power(battery: battery?.watts) ?? []
+            details.battery = battery()
+            details.power = sensors?.power(ports: USBPorts.read())
             details.isMeasuringPower = sensors?.isMeasuringPower ?? false
-            details.ports = USBPorts.read().filter { $0.watts != nil }
             details.processes = energy.watts.map { ProcessList.top($0.compactMap { id, watts in Self.path(of: id).map { .init(id: id, path: $0, value: watts) } }) }
         case .gpu:
-            details.power = (sensors?.power(battery: nil) ?? []).filter { $0.id == "Graphics" }
+            details.power = sensors?.power(ports: [])
+            details.isMeasuringPower = sensors?.isMeasuringPower ?? false
         }
         return details
     }
@@ -205,9 +203,7 @@ actor DetailReader {
     private func battery() -> Details.Battery? {
         Registry.services("AppleSmartBattery") { entry -> Details.Battery? in
             func number(_ key: String) -> NSNumber? { Registry.property(key, of: entry) as? NSNumber }
-            let adapter = Registry.property("AdapterDetails", of: entry) as? [String: Any]
-            var battery = Details.Battery(cycles: number("CycleCount")?.intValue, celsius: smc?.batteryCelsius,
-                                          adapterWatts: (adapter?["Watts"] as? NSNumber)?.intValue)
+            var battery = Details.Battery(cycles: number("CycleCount")?.intValue, celsius: smc?.batteryCelsius)
             let cells = Registry.property("BatteryData", of: entry) as? [String: Any]
             if let now = (cells?["NominalChargeCapacity"] as? NSNumber)?.doubleValue,
                let new = (cells?["DesignCapacity"] as? NSNumber)?.doubleValue, new > 0 {
@@ -215,7 +211,6 @@ actor DetailReader {
             }
             if let volts = number("Voltage")?.doubleValue, let amperes = number("InstantAmperage")?.int64Value {
                 (battery.volts, battery.amperes) = (volts / 1_000, Double(amperes) / 1_000)
-                battery.watts = volts * Double(amperes) / 1_000_000
             }
             return battery
         }.first

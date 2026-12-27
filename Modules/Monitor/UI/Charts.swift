@@ -4,6 +4,10 @@ enum Tint {
     static let blue = Color(red: 0.04, green: 0.45, blue: 1)
     static let pink = Color(red: 0.96, green: 0.29, blue: 0.60)
     static let amber = Color(red: 0.85, green: 0.60, blue: 0)
+    static let green = Color(red: 0.12, green: 0.62, blue: 0.33)
+    static let teal = Color(red: 0.06, green: 0.62, blue: 0.56)
+    static let purple = Color(red: 0.51, green: 0.31, blue: 0.87)
+    static let gray = Color(white: 0.56)
     static let track = Color.primary.opacity(0.2)
 }
 

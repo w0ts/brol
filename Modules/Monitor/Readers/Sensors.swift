@@ -4,7 +4,11 @@ final class Sensors {
     private static let places = [
         ("Airflow", ["TaLP", "TaRF"]), ("Palm Rest", ["Ts0P", "Ts1P"]), ("SSD", ["TH0x"]), ("Thunderbolt", ["TaLT", "TaRT"]), ("Wi-Fi", ["TW0P"]),
     ]
-    private static let power = [(Power.display, "PDBR"), (Power.adapter, "PDTR"), (Power.total, "PSTR")]
+    private static let power = [
+        (PowerUse.Name.display, "PDBR"), (PowerUse.Name.adapter, "PDTR"), (PowerUse.Name.total, "PSTR"),
+        // Linux calls it the heat pipe's power. Always more than CPU, graphics and memory together, measured on an M4 Max.
+        (PowerUse.Name.chip, "PHPC"),
+    ]
     private static let graphics = ["Tg1U", "Tg1k", "Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k"]
 
     private let smc: SMC
@@ -36,8 +40,9 @@ final class Sensors {
     func look() {
         _ = temperatures()
         let sensors = Self.power.compactMap { name, key in smc.value(key).map { (name, $0) } }
+            + [smc.batteryWatts.map { (PowerUse.Name.battery, $0) }].compactMap { $0 }
         let now = (energy?.read() ?? [:]).merging(sensors) { chip, _ in chip }
-        powerLooks = (powerLooks + [now]).suffix(Power.looks)
+        powerLooks = PowerUse.adding(now, to: powerLooks)
     }
 
     func temperatures() -> [Details.Temperature] {
@@ -53,9 +58,8 @@ final class Sensors {
 
     var isMeasuringPower: Bool { powerLooks.count < 2 }
 
-    func power(battery: Double?) -> [Details.Measure] {
-        (Power.list(powerLooks) + [battery.map { (Power.battery, $0) }].compactMap { $0 })
-            .map { .init(id: $0.0, value: $0.1, unit: .watts) }
+    func power(ports: [Details.Port]) -> PowerUse {
+        isMeasuringPower ? .placeholder(ports: ports) : PowerUse(looks: powerLooks, ports: ports)
     }
 
     func currents(battery: Double?) -> [Details.Measure] {

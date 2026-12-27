@@ -90,11 +90,8 @@ struct Details: Equatable, Sendable {
         var health: Double?
         var cycles: Int?
         var celsius: Double?
-        /// Into the battery when positive, out of it when negative.
-        var watts: Double?
         var amperes: Double?
         var volts: Double?
-        var adapterWatts: Int?
     }
 
     var section: Section
@@ -108,13 +105,12 @@ struct Details: Equatable, Sendable {
     var volumes: [Reading.Disk] = []
     var addresses: [Address] = []
     var temperatures: [Details.Temperature] = []
-    var power: [Measure] = []
+    var power: PowerUse?
     /// What was used takes two looks to know.
     var isMeasuringPower = false
     var currents: [Measure] = []
     var voltages: [Measure] = []
     var fans: [Fan] = []
-    var ports: [Port] = []
     var battery: Details.Battery?
 }
 

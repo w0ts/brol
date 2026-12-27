@@ -38,8 +38,6 @@ enum Wording {
         return styled
     }
 
-    static func watts(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) + " W" }
-
     /// The two largest units.
     static func uptime(_ seconds: TimeInterval) -> String {
         let minutes = Int(seconds) / 60

@@ -22,7 +22,7 @@ struct MonitorPanel: View {
                 card(.disk, part: 1) { FlowSection(rates: rates, names: ("Read", "Write"), history: history.disk, showsPeaks: true) }
             }
             if let rates = reading.network {
-                card(.network) { FlowSection(rates: rates, names: ("Upload", "Download"), history: history.network) }
+                card(.network) { FlowSection(rates: rates, names: ("Upload", "Download"), history: history.network, showsPeaks: true) }
             }
             card(.sensors) { SensorsSection(reading: reading) }
             if let battery = reading.battery { card(.battery) { BatterySection(battery: battery) } }

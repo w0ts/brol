@@ -71,7 +71,8 @@ struct SideContent: View {
 
     var body: some View {
         if let section = model.section, let reading = model.reading {
-            DetailPanel(section: section, reading: reading, history: model.history, details: model.details, open: open)
+            DetailPanel(section: section, reading: reading, history: model.history, details: model.details,
+                        isRestOpen: model.isRestOpen, onRest: model.toggleRest, open: open)
         }
     }
 }

@@ -62,6 +62,12 @@ final class SMC {
         }
     }
 
+    /// Into the battery when positive. New every second; the battery's values in the registry are up to a minute old.
+    var batteryWatts: Double? {
+        guard let milliamperes = value("B0AC"), let millivolts = value("B0AV"), millivolts > 0 else { return nil }
+        return milliamperes * millivolts / 1_000_000
+    }
+
     var batteryCelsius: Double? { Temperatures.mean(keys(from: "TB").compactMap(value)) }
 
     func keys(from prefix: String) -> [String] { keys.filter { $0.hasPrefix(prefix) }.sorted() }
@@ -78,6 +84,8 @@ final class SMC {
             switch Self.name(info.type) {
             case "flt ": Double(bytes.loadUnaligned(as: Float32.self))
             case "ui8 ": Double(bytes[0])
+            case "si16": Double(bytes.loadUnaligned(as: Int16.self))
+            case "ui16": Double(bytes.loadUnaligned(as: UInt16.self))
             case "ui32": Double(UInt32(bigEndian: bytes.loadUnaligned(as: UInt32.self)))
             default: nil
             }

@@ -44,6 +44,25 @@ struct ListCard<Item: Identifiable, Content: View>: View {
     }
 }
 
+/// All fans on one line.
+struct FansLine: View {
+    let fans: [Details.Fan]
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text("FANS").foregroundStyle(Tint.blue)
+            Spacer(minLength: 0)
+            ForEach(fans) { fan in
+                Text(fan.id.replacing(" Fan", with: "")).foregroundStyle(.secondary).padding(.leading, 6)
+                Text(Int(fan.speed.rounded()).formatted())
+                Ring(fan.level ?? 0, thickness: 2).frame(width: 12, height: 12)
+            }
+            Text("rpm").foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+    }
+}
+
 /// A line for each kind of sensor: the coolest, the mean and the hottest.
 struct TemperaturesCard: View {
     private static let column: CGFloat = 36
