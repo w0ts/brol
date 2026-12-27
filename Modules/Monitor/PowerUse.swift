@@ -19,7 +19,7 @@ struct PowerUse: Equatable, Sendable {
 
     /// Of the Mac itself, without what it cannot tell apart. The CPU is the sum of `chip`.
     var parts: [Part]
-    /// The USB ports that give power.
+    /// The USB ports with a device, or that give power.
     var ports: [Details.Port]
     /// What the CPU's line unfolds into (the User, 2026-12-27). Empty when the CPU is not known.
     var chip: [Part]
@@ -52,7 +52,7 @@ struct PowerUse: Equatable, Sendable {
         let cpu = chip.isEmpty ? nil : Part(id: Name.cpu, watts: chip.reduce(0) { $0 + $1.watts })
         parts = [cpu, part(Name.graphics, [Name.graphics]), part(Name.memory, [Name.memory, Name.controller]), part(Name.display, [Name.display])]
             .compactMap { $0 }
-        self.ports = ports.filter { ($0.watts ?? 0) > 0 }
+        self.ports = ports.filter { $0.device != nil || ($0.watts ?? 0) > 0 }
         adapter = mean(Name.adapter).flatMap { $0 > Self.least ? $0 : nil }
         battery = mean(Name.battery)
         // The controller's own total comes a second late, and holds what goes into the battery.

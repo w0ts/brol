@@ -67,7 +67,7 @@ struct Details: Equatable, Sendable {
         /// Where it is on the Mac: Left Back.
         let name: String
         let device: String?
-        /// Out of the Mac; nil without anything that takes power.
+        /// Out of the Mac; nil without anything that takes power, and until macOS tells.
         let watts: Double?
     }
 

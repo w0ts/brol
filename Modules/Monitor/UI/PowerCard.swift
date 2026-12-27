@@ -61,7 +61,7 @@ struct PowerCard: View {
                         : [CGPoint(x: start, y: 0), CGPoint(x: start, y: turn), CGPoint(x: center, y: turn), CGPoint(x: center, y: size.height)]
                 }
                 .frame(height: 28)
-                FlowBox(name: port.device ?? port.name, value: text(port.watts ?? 0), color: Tint.purple)
+                FlowBox(name: port.device ?? port.name, value: port.watts.map(text) ?? "–", color: Tint.purple)
                     .frame(width: box, height: Self.box.height)
                     .position(x: center, y: 28 + Self.box.height / 2)
                     .help("USB port \(port.name)")
@@ -95,7 +95,7 @@ struct PowerCard: View {
                 if part.id == PowerUse.Name.cpu { cpu(part) } else { line(part.id, Self.color(of: part.id), part.watts) }
             }
             ForEach(power.ports) { port in
-                line("USB · \(port.device ?? port.name)", Tint.purple, port.watts ?? 0).help("USB port \(port.name)")
+                line("USB · \(port.device ?? port.name)", Tint.purple, port.watts).help("USB port \(port.name). macOS tells its power once a minute.")
             }
             if let rest = power.rest {
                 line(PowerUse.Name.rest, Tint.gray, rest)
@@ -132,12 +132,12 @@ struct PowerCard: View {
         }
     }
 
-    private func line(_ name: String, _ color: Color, _ watts: Double) -> some View {
+    private func line(_ name: String, _ color: Color, _ watts: Double?) -> some View {
         HStack(spacing: 6) {
             swatch(color)
             Text(name).lineLimit(1)
             Spacer()
-            Text(text(watts))
+            Text(watts.map(text) ?? "–")
         }
     }
 

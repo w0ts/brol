@@ -31,6 +31,14 @@ struct PowerUseTests {
         #expect(sum(power) == 16)
     }
 
+    /// macOS tells the power up to a minute later.
+    @Test func aDeviceShowsAsSoonAsItIsPluggedIn() {
+        let camera = Details.Port(id: 2, name: "Left Front", device: "Camera", watts: nil)
+        let power = PowerUse(looks: [Self.look], ports: [Self.empty, camera])
+        #expect(power.ports == [camera])
+        #expect(power.own == 16)
+    }
+
     @Test func whatChargesTheBatteryIsNotUsedByTheMac() {
         let power = PowerUse(looks: [Self.look.merging(["Power Adapter": 68, "Battery": 52]) { $1 }], ports: [Self.phone])
         #expect(power.adapter == 68)

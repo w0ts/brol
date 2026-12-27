@@ -56,10 +56,13 @@ struct DetailsTests {
     @Test func portsShowWhatIsPluggedInAndItsPower() {
         let devices = [USBDevice(port: 1, location: 0x0012_0000, name: "Keyboard"), USBDevice(port: 1, location: 0x0010_0000, name: "Hub"),
                        USBDevice(port: 3, location: 0x0210_0000, name: "FM1")]
-        let ports = Details.Port.all(places: [(3, "right"), (1, "left-back"), (2, nil)], devices: devices,
+        let ports = Details.Port.all(places: [.init(number: 3, name: "right"), .init(number: 1, name: "left-back"), .init(number: 2, name: nil)], devices: devices,
                                      power: [["PortIndex": 3, "Watts": 1_183]])
         #expect(ports == [.init(id: 1, name: "Left Back", device: "Hub", watts: nil), .init(id: 2, name: "Port 2", device: nil, watts: nil),
                           .init(id: 3, name: "Right", device: "FM1", watts: 1.183)])
+        // The power macOS noted a minute ago is not of a port that is empty now.
+        let empty = Details.Port.all(places: [.init(number: 3, name: "right", isConnected: false)], devices: devices, power: [["PortIndex": 3, "Watts": 1_183]])
+        #expect(empty == [.init(id: 3, name: "Right", device: nil, watts: nil)])
         #expect(USBDevice.port(ofPath: "IOService:/a@10F/hpm2@C/Port-USB-C@3") == 3)
         #expect(USBDevice.port(ofPath: "") == nil)
     }
