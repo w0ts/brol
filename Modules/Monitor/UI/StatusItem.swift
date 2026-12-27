@@ -73,7 +73,7 @@ final class StatusItem: NSObject {
         place = (bar.convertToScreen(button.convert(button.bounds, to: nil)), screen.visibleFrame)
         opened = item
         if item === battery {
-            panel = GlassPanel(LivePanel(model: model, only: .battery, open: { [weak self] in self?.launch($0) }))
+            panel = GlassPanel(LivePanel(model: model, only: .battery))
             model.onDetails = { [weak self] in
                 Task { self?.fit() }
             }
@@ -185,12 +185,11 @@ struct LivePanel: View {
     let model: MonitorModel
     /// What a sub panel shows, instead of the whole machine.
     var only: Section?
-    var open: (URL) -> Void = { _ in }
     var onPoint: (Section, CGRect) -> Void = { _, _ in }
 
     var body: some View {
         if let reading = model.reading, let only {
-            DetailPanel(section: only, reading: reading, history: model.history, details: model.details, open: open)
+            DetailPanel(section: only, reading: reading, history: model.history, details: model.details)
         } else if let reading = model.reading {
             MonitorPanel(reading: reading, history: model.history, selected: model.section, onPoint: onPoint)
         } else {

@@ -20,7 +20,8 @@ struct DetailPanel: View {
             case .sensors: sensors
             case .battery: battery
             }
-            Card { Shortcuts(section: section, open: open) }
+            // The battery's own panel stays small (the User, 2026-12-27).
+            if section != .battery { Card { Shortcuts(section: section, open: open) } }
         }
         .font(.system(size: 12))
         .monospacedDigit()
@@ -155,5 +156,7 @@ struct DetailPanel: View {
                 Row("Temperature", Wording.degrees(details?.battery?.celsius))
             }
         }
+        ProcessesCard(title: "USING ENERGY", processes: details?.processes, note: "Your own apps, without graphics and display.",
+                      values: .one { Wording.measure(.init(id: "", value: $0, unit: .watts)) })
     }
 }

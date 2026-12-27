@@ -44,6 +44,15 @@ struct PanelTests {
         #expect(model.details?.processes != nil)
     }
 
+    @Test func theAppsUsingEnergyAreKnownWhenTheBatteryPanelOpens() async throws {
+        let model = MonitorModel()
+        model.start()
+        defer { model.stop() }
+        try await Task.sleep(for: .seconds(3))
+        await model.showDetails(of: .battery)
+        #expect(model.details?.processes != nil)
+    }
+
     @Test func aStoppedModelStaysStopped() async {
         let model = MonitorModel()
         await model.showDetails()

@@ -15,6 +15,7 @@ actor DetailReader {
     private let cores = Double(ProcessInfo.processInfo.processorCount)
     private var disk: ProcessCounters?
     private var diskRates: [Int32: Reading.Rates]?
+    private var energy = EnergyLooks()
     private var network: ProcessCounters?
     private var networkRates: [Int32: Reading.Rates]?
     private var pages: ByteCount?
@@ -54,6 +55,7 @@ actor DetailReader {
             details.fans = smc?.fans ?? []
         case .battery:
             details.battery = battery()
+            details.processes = energy.watts.map { ProcessList.top($0.map { .init(id: $0.key, path: Self.path(of: $0.key), value: $0.value) }) }
         case .gpu:
             details.power = (sensors?.power(battery: nil) ?? []).filter { $0.id == "Graphics" }
         }
@@ -66,12 +68,12 @@ actor DetailReader {
         ProcessList.parse(await output("/bin/ps", ["-A", "-o", "pid=,pcpu=,rss=,comm="]))
     }
 
-    /// Only the User's own processes: macOS does not tell about the others without root. Takes a millisecond.
-    func lookAtDisk() {
-        let bytes = Self.allProcesses().reduce(into: [Int32: ProcessCounters.Bytes]()) { bytes, pid in
-            bytes[pid] = Self.usage(of: pid).map { .init(up: $0.ri_diskio_bytesread, down: $0.ri_diskio_byteswritten) }
-        }
-        let now = ProcessCounters(bytes: bytes, time: ProcessInfo.processInfo.systemUptime)
+    /// Disk and energy. Only the User's own processes: macOS does not tell about the others without root. Takes a millisecond.
+    func lookAtProcesses() {
+        let usages = Self.allProcesses().reduce(into: [Int32: rusage_info_v6]()) { $0[$1] = Self.usage(of: $1) }
+        let time = ProcessInfo.processInfo.systemUptime
+        energy = energy.adding(usages.mapValues(\.ri_energy_nj), time: time)
+        let now = ProcessCounters(bytes: usages.mapValues { .init(up: $0.ri_diskio_bytesread, down: $0.ri_diskio_byteswritten) }, time: time)
         diskRates = disk.flatMap(now.recentRates)
         disk = now
     }
@@ -117,10 +119,10 @@ actor DetailReader {
         return Array(pids.prefix(max(0, Int(count))))
     }
 
-    private static func usage(of pid: Int32) -> rusage_info_v4? {
-        var usage = rusage_info_v4()
+    private static func usage(of pid: Int32) -> rusage_info_v6? {
+        var usage = rusage_info_v6()
         let status = withUnsafeMutablePointer(to: &usage) { pointer in
-            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V6, $0) }
         }
         return status == 0 ? usage : nil
     }

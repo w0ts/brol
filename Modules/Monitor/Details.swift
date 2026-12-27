@@ -9,7 +9,7 @@ struct ProcessUse: Equatable, Sendable, Identifiable {
     let id: Int32
     /// The executable, or only its name where macOS gives no more.
     let path: String
-    /// CPU: part of all cores. Memory: bytes. Disk and network: bytes per second, both ways.
+    /// CPU: part of all cores. Memory: bytes. Disk and network: bytes per second, both ways. Battery: watts.
     var value: Double
     /// Disk and network only.
     var rates: Reading.Rates?
@@ -127,6 +127,38 @@ enum ProcessList {
                        rates: own.first?.rates == nil ? nil : own.compactMap(\.rates).reduce(.init(up: 0, down: 0), +))
         }
         return Array((active.filter { $0.appPath == nil } + apps).sorted { ($0.value, $1.id) > ($1.value, $0.id) }.prefix(length))
+    }
+}
+
+/// The energy each process used so far, at the last few looks.
+struct EnergyLooks: Equatable, Sendable {
+    /// Seconds the watts are a mean of: from one look to the next the list would jump.
+    static let span = 10.0
+    /// Less is shown as 0.
+    static let leastWatts = 0.0005
+
+    private struct Look: Equatable {
+        let nanojoules: [Int32: UInt64]
+        let time: Double
+    }
+
+    private var looks: [Look] = []
+
+    func adding(_ nanojoules: [Int32: UInt64], time: Double) -> EnergyLooks {
+        var next = self
+        next.looks = looks.filter { time - $0.time <= Self.span } + [Look(nanojoules: nanojoules, time: time)]
+        return next
+    }
+
+    /// Of the processes that still run, each since the first look that has it. nil while there is only one look.
+    var watts: [Int32: Double]? {
+        guard looks.count > 1, let last = looks.last else { return nil }
+        return last.nanojoules.reduce(into: [:]) { watts, entry in
+            guard let first = looks.first(where: { $0.nanojoules[entry.key] != nil }), let before = first.nanojoules[entry.key],
+                  last.time > first.time, entry.value >= before else { return }
+            let mean = Double(entry.value - before) / 1e9 / (last.time - first.time)
+            if mean >= Self.leastWatts { watts[entry.key] = mean }
+        }
     }
 }
 

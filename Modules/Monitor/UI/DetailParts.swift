@@ -65,6 +65,7 @@ struct ProcessesCard: View {
     }
 
     private static let column: CGFloat = 52
+    var title = "PROCESSES"
     /// nil while two looks to compare are still missing.
     let processes: [ProcessUse]?
     var note: String?
@@ -74,7 +75,7 @@ struct ProcessesCard: View {
         Card {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 0) {
-                    Text("PROCESSES").foregroundStyle(Tint.blue)
+                    Text(title).foregroundStyle(Tint.blue)
                     Spacer()
                     if case let .rates(up, down) = values {
                         Text(up).frame(width: Self.column, alignment: .trailing)

@@ -8,7 +8,7 @@ final class MonitorModel {
     /// Clocks and frames need a second look; the panel should not wait a whole period for it.
     private static let secondLook = Duration.milliseconds(300)
     private static let detailPeriod = Duration.seconds(2)
-    private static let diskPeriod = Duration.seconds(2)
+    private static let processPeriod = Duration.seconds(2)
     /// Between two looks at the network while the panel is closed. One takes five seconds of waiting and 0.05 of work.
     private static let networkPause = 10
 
@@ -32,7 +32,7 @@ final class MonitorModel {
     func start() {
         run()
         processLoops.forEach { $0.cancel() }
-        processLoops = [watchDisk(), watchNetwork()]
+        processLoops = [watchProcesses(), watchNetwork()]
     }
 
     func stop() {
@@ -85,11 +85,11 @@ final class MonitorModel {
         }
     }
 
-    private func watchDisk() -> Task<Void, Never> {
+    private func watchProcesses() -> Task<Void, Never> {
         Task { [detailReader] in
             while !Task.isCancelled {
-                await detailReader.lookAtDisk()
-                do { try await Task.sleep(for: Self.diskPeriod) } catch { return }
+                await detailReader.lookAtProcesses()
+                do { try await Task.sleep(for: Self.processPeriod) } catch { return }
             }
         }
     }

@@ -105,6 +105,20 @@ struct DetailsTests {
         #expect(after.rates(since: after).isEmpty)
     }
 
+    @Test func wattsAreAMeanSinceTheFirstLookThatHasTheProcess() {
+        let one = EnergyLooks().adding([1: 0, 2: 5_000_000_000, 3: 0, 4: 0], time: 0)
+        #expect(one.watts == nil)
+        // 2 is a new process with an old number, 3 idles, 4 is gone, 5 came later.
+        let looks = one.adding([1: 9_000_000_000, 2: 0, 3: 0, 4: 0, 5: 0], time: 2).adding([1: 12_000_000_000, 2: 0, 3: 1_000, 5: 1_000_000_000], time: 4)
+        #expect(looks.watts == [1: 3, 5: 0.5])
+    }
+
+    @Test func wattsForgetWhatIsLongAgo() {
+        let looks = EnergyLooks().adding([1: 0], time: 0).adding([1: 100_000_000_000], time: 6).adding([1: 106_000_000_000], time: 12)
+        #expect(looks.watts == [1: 1])
+        #expect(looks.adding([1: 200_000_000_000], time: 300).watts == nil)
+    }
+
     @Test func ratesOverALongPauseAreNotShownAsCurrent() {
         let before = ProcessCounters(bytes: [1: .init(up: 0, down: 0)], time: 0), bytes = [Int32(1): ProcessCounters.Bytes(up: 400, down: 0)]
         #expect(ProcessCounters(bytes: bytes, time: 4).recentRates(since: before) == [1: .init(up: 100, down: 0)])
