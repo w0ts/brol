@@ -28,6 +28,24 @@ add_extensions() {
   done
 }
 
+running() { pgrep -f "^$app/Contents/MacOS/Brol\$" || true; }
+
+# Whether the Brol that runs was started from the file that is in /Applications now.
+runs_installed() {
+  now="$(running)"
+  [ -n "$now" ] && lsof -a -p "$now" -d txt -Fi 2>/dev/null | grep -qx "i$(stat -f %i "$app/Contents/MacOS/Brol")"
+}
+
+quit() {
+  kill -TERM "$1" 2>/dev/null || return 0
+  tries=0
+  while kill -0 "$1" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -le 40 ] || return 1
+    sleep 0.5
+  done
+}
+
 codesign --verify --deep --strict "$new"
 # An unsigned build has no app group, so its widgets would be empty.
 codesign -dv "$new" 2>&1 | grep -q '^TeamIdentifier=[A-Z0-9]\{10\}$' || { echo "not signed with a team: $new" >&2; exit 1; }
@@ -46,15 +64,9 @@ if [ -d "$app" ]; then
   ditto -c -k --keepParent "$app" "$keep/previous.zip"
 fi
 
-pid="$(pgrep -f "^$app/Contents/MacOS/Brol\$" || true)"
+pid="$(running)"
 if [ -n "$pid" ]; then
-  kill -TERM "$pid"
-  tries=0
-  while kill -0 "$pid" 2>/dev/null; do
-    tries=$((tries + 1))
-    [ "$tries" -le 40 ] || { echo "Brol did not quit; nothing was changed" >&2; rm -rf "$aside"; exit 1; }
-    sleep 0.5
-  done
+  quit "$pid" || { echo "Brol did not quit; nothing was changed" >&2; rm -rf "$aside"; exit 1; }
 fi
 
 if [ -d "$app" ]; then mv "$app" "$old"; fi
@@ -68,6 +80,15 @@ pkill -f "^$app/Contents/PlugIns/" || true
 "$register" -f "$app"
 add_extensions
 open "$app"
+# macOS's MenuBarAgent can start Brol again the moment it quits, from the app that is being replaced (2026-12-27).
+attempt=0
+until sleep 1; runs_installed; do
+  attempt=$((attempt + 1))
+  [ "$attempt" -le 5 ] || { echo "the Brol that runs is not the installed one" >&2; exit 1; }
+  pid="$(running)"
+  if [ -n "$pid" ]; then echo "an old Brol was running; starting the new one"; quit "$pid" || true; fi
+  open "$app"
+done
 echo "installed; watching the widgets for 30 s"
 # macOS can drop an extension a moment after it was added.
 second=0
