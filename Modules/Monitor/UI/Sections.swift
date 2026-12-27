@@ -11,6 +11,17 @@ struct CPUSection: View {
             Header("CPU", detail: [Wording.gigahertz(cpu.gigahertz), Wording.degrees(cpu.celsius)]
                 .compactMap { $0 }.joined(separator: ", "))
             LoadGraph(values: history).frame(height: 70)
+                .overlay(alignment: .topLeading) {
+                    if !cpu.loadAverages.isEmpty {
+                        Text("Load  " + cpu.loadAverages.map(Wording.load).joined(separator: "  "))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .padding(.trailing, 4)
+                            // To stay readable over high bars.
+                            .background(.background.opacity(0.7), in: .rect(cornerRadius: 3))
+                            .help("Load average over 1, 5 and 15 minutes")
+                    }
+                }
             HStack(spacing: 14) {
                 Legend("User", Tint.blue, value: Wording.percent(cpu.user))
                 Legend("System", Tint.pink, value: Wording.percent(cpu.system))

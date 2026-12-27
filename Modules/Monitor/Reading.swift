@@ -14,6 +14,8 @@ struct Reading: Equatable, Sendable {
         var performanceGigahertz: Double?
         var gigahertz: Double? { performanceGigahertz ?? efficiencyGigahertz }
         var celsius: Double?
+        /// Processes that wanted to run, over 1, 5 and 15 minutes.
+        var loadAverages: [Double] = []
 
         func load(of kind: Core.Kind) -> Double? {
             let loads = cores.filter { $0.kind == kind }.map(\.load)

@@ -34,7 +34,6 @@ actor DetailReader {
         switch section {
         case .cpu:
             details.processes = ProcessList.top(await processes().map { .init(id: $0.pid, path: $0.path, value: $0.cpu / 100 / cores) })
-            details.load = Self.loadAverages()
             details.uptime = Self.uptime()
         case .memory:
             details.processes = ProcessList.top(await processes().map {
@@ -143,11 +142,6 @@ actor DetailReader {
     }
 
     // MARK: System
-
-    private static func loadAverages() -> [Double] {
-        var values = [Double](repeating: 0, count: 3)
-        return getloadavg(&values, 3) == 3 ? values : []
-    }
 
     /// Since the start, sleep included.
     private static func uptime() -> TimeInterval? {

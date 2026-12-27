@@ -34,7 +34,6 @@ struct DetailPanel: View {
 
     @ViewBuilder private var cpu: some View {
         ProcessesCard(processes: details?.processes, values: .one { Wording.percent($0, digits: 1) })
-        Card { Header("LOAD", detail: details.map { $0.load.map(Wording.load).joined(separator: "  ") } ?? "") }
         Card { Header("UPTIME", detail: details?.uptime.map(Wording.uptime) ?? "") }
     }
 

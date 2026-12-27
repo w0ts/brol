@@ -221,7 +221,6 @@ struct DetailsTests {
         #expect(details.section == section)
         switch section {
         case .cpu:
-            #expect(details.load.count == 3)
             #expect((details.uptime ?? 0) > 0)
             #expect(details.processes?.isEmpty == false)
         case .memory: #expect(details.processes?.count == ProcessList.length)

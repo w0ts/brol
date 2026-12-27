@@ -96,7 +96,6 @@ struct Details: Equatable, Sendable {
     var section: Section
     /// nil while two looks to compare are still missing.
     var processes: [ProcessUse]?
-    var load: [Double] = []
     var uptime: TimeInterval?
     var swapBytes: UInt64?
     /// Bytes per second read back from the disk, and written to it.

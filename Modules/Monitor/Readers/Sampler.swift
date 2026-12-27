@@ -64,6 +64,7 @@ actor Sampler {
         let fans = (smc?.fans ?? []).compactMap(\.level)
         reading.fans = fans.isEmpty ? nil : fans.reduce(0, +) / Double(fans.count)
         reading.disk = Reading.Disk(at: URL(fileURLWithPath: "/"))
+        reading.cpu.loadAverages = Self.loadAverages()
     }
 
     // MARK: CPU
@@ -80,6 +81,11 @@ actor Sampler {
                 .init(kind: kinds.indices.contains($0.offset) ? kinds[$0.offset] : .performance, load: $0.element.load)
             }
         )
+    }
+
+    private static func loadAverages() -> [Double] {
+        var values = [Double](repeating: 0, count: 3)
+        return getloadavg(&values, 3) == 3 ? values : []
     }
 
     private static func coreTicks() -> [CoreTicks] {

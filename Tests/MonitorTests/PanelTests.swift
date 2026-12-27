@@ -16,6 +16,7 @@ struct PanelTests {
         await model.showDetails()
         #expect(model.isDetailed)
         #expect(model.reading?.disk != nil)
+        #expect(model.reading?.cpu.loadAverages.count == 3)
         model.hideDetails()
         #expect(!model.isDetailed)
     }
