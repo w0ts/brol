@@ -25,7 +25,7 @@ final class StatusItem: NSObject {
     /// Time for the bars to get a click that macOS told of as one in another app.
     private static let ownClickDelay = Duration.milliseconds(150)
     private var outsideClicks = OutsideClicks()
-    private lazy var side = SidePanel(model: model) { [weak self] in self?.launch($0) }
+    private lazy var side = SidePanel(model: model)
 
     init(model: MonitorModel) {
         self.model = model
@@ -137,11 +137,6 @@ final class StatusItem: NSObject {
             Task { self?.side.fit() }
         }
         side.show(beside: window, card: card)
-    }
-
-    private func launch(_ app: URL) {
-        close()
-        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
     func close() {

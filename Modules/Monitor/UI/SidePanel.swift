@@ -40,8 +40,8 @@ final class SidePanel {
     private var card = CGRect.zero
     private weak var main: NSWindow?
 
-    init(model: MonitorModel, open: @escaping (URL) -> Void) {
-        panel = GlassPanel(SideContent(model: model, open: open))
+    init(model: MonitorModel) {
+        panel = GlassPanel(SideContent(model: model))
     }
 
     func contains(_ window: NSWindow?) -> Bool { panel.window === window }
@@ -67,12 +67,11 @@ final class SidePanel {
 
 struct SideContent: View {
     let model: MonitorModel
-    let open: (URL) -> Void
 
     var body: some View {
         if let section = model.section, let reading = model.reading {
             DetailPanel(section: section, reading: reading, history: model.history, details: model.details,
-                        isRestOpen: model.isRestOpen, onRest: model.toggleRest, open: open)
+                        isRestOpen: model.isRestOpen, onRest: model.toggleRest)
         }
     }
 }

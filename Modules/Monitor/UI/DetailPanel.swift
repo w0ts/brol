@@ -11,7 +11,6 @@ struct DetailPanel: View {
     var isAlone = false
     var isRestOpen = false
     var onRest: () -> Void = {}
-    var open: (URL) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 7) {
@@ -24,8 +23,6 @@ struct DetailPanel: View {
             case .sensors: sensors
             case .battery: battery
             }
-            // These two stay small (the User, 2026-12-27).
-            if section != .battery, section != .sensors { Card { Shortcuts(section: section, open: open) } }
         }
         .font(.system(size: 12))
         .monospacedDigit()

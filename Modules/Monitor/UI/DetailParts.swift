@@ -158,36 +158,3 @@ struct ProcessesCard: View {
         }
     }
 }
-
-/// Opens the tools that tell more.
-struct Shortcuts: View {
-    let section: Section
-    let open: (URL) -> Void
-
-    private var apps: [URL] {
-        let own = switch section {
-        case .disk: "Applications/Utilities/Disk Utility"
-        case .network: "Library/CoreServices/Applications/Wireless Diagnostics"
-        default: "Applications/Utilities/System Information"
-        }
-        return ["Applications/Utilities/Activity Monitor", "Applications/Utilities/Console", "Applications/Utilities/Terminal",
-                own, "Applications/System Settings"]
-            .map { URL(fileURLWithPath: "/System/\($0).app") }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
-    }
-
-    var body: some View {
-        HStack {
-            ForEach(apps, id: \.self) { app in
-                let name = app.deletingPathExtension().lastPathComponent
-                Button { open(app) } label: {
-                    Image(nsImage: Icons.icon(of: app.path)).resizable().frame(width: 20, height: 20)
-                }
-                .buttonStyle(.plain)
-                .help(name)
-                .accessibilityLabel(name)
-                .frame(maxWidth: .infinity)
-            }
-        }
-    }
-}
