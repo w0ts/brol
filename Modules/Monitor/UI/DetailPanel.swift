@@ -124,10 +124,9 @@ struct DetailPanel: View {
 
     @ViewBuilder private var sensors: some View {
         Card { SensorsSection(reading: reading) }
-        ListCard(title: "TEMPERATURE", items: details?.temperatures ?? []) {
-            Row($0.id, Wording.degrees($0.celsius) ?? "Asleep", level: ($0.celsius ?? 0) / 100)
-        }
-        ListCard(title: "POWER", items: details?.power ?? []) { Row($0.id, Wording.measure($0)) }
+        TemperaturesCard(temperatures: details?.temperatures ?? [])
+        power
+        ports
         ListCard(title: "AMPERAGE", items: details?.currents ?? []) { Row($0.id, Wording.measure($0)) }
         ListCard(title: "FANS", items: details?.fans ?? []) {
             Row($0.id, "\(Int($0.speed.rounded()).formatted()) rpm", level: $0.level ?? 0)
@@ -143,6 +142,27 @@ struct DetailPanel: View {
         }
     }
 
+    @ViewBuilder private var power: some View {
+        if details?.isMeasuringPower == true {
+            Card {
+                VStack(spacing: 0) {
+                    Header("POWER", detail: "")
+                    ForEach(Power.names, id: \.self) { Row($0, nil) }
+                }
+            }
+        } else {
+            ListCard(title: "POWER", items: details?.power ?? []) { Row($0.id, Wording.measure($0)) }
+        }
+    }
+
+    private var ports: some View {
+        ListCard(title: "USB PORTS", items: details?.ports ?? []) { port in
+            Row([port.name, port.device].compactMap { $0 }.joined(separator: " · "), port.watts.map(Self.watts))
+        }
+    }
+
+    private static func watts(_ value: Double) -> String { Wording.measure(.init(id: "", value: value, unit: .watts)) }
+
     @ViewBuilder private var battery: some View {
         if let battery = reading.battery { Card { BatterySection(battery: battery) } }
         Card {
@@ -156,7 +176,9 @@ struct DetailPanel: View {
                 Row("Temperature", Wording.degrees(details?.battery?.celsius))
             }
         }
+        power
+        ports
         ProcessesCard(title: "USING ENERGY", processes: details?.processes, note: "Your own apps, without graphics and display.",
-                      values: .one { Wording.measure(.init(id: "", value: $0, unit: .watts)) })
+                      values: .one(Self.watts))
     }
 }

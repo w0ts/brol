@@ -14,6 +14,14 @@ struct MenuBarImageTests {
         #expect(MenuBarImage(Self.reading(app: 0.4)) != MenuBarImage(Self.reading(app: 0.5)))
     }
 
+    @Test func aStepIsNotDrawnButTwoAre() {
+        func image(_ gpu: Double) -> MenuBarImage { MenuBarImage(Self.reading(app: 0.4, gpu: gpu)) }
+        // A step is 1/32 of a bar.
+        #expect(image(0.5).looksLike(image(0.5 + 1.0 / 32)))
+        #expect(!image(0.5).looksLike(image(0.5 + 2.0 / 32)))
+        #expect(!MenuBarImage(Self.reading(app: 0.4)).looksLike(MenuBarImage(Self.reading(app: 0.45))))
+    }
+
     @Test func theSecondBarIsTheGPU() {
         #expect(MenuBarImage(Self.reading(app: 0.4, gpu: 0.3)) != MenuBarImage(Self.reading(app: 0.4, gpu: 0.6)))
         #expect(Wording.menuBar(Self.reading(app: 0.4, gpu: 0.3)) == "CPU 30%, GPU 30%, memory 60%")

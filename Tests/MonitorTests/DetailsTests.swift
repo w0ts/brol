@@ -70,7 +70,34 @@ struct DetailsTests {
         #expect(Power.list([]).isEmpty)
     }
 
+    // MARK: USB ports
+
+    @Test func portsShowWhatIsPluggedInAndItsPower() {
+        let devices = [USBDevice(port: 1, location: 0x0012_0000, name: "Keyboard"), USBDevice(port: 1, location: 0x0010_0000, name: "Hub"),
+                       USBDevice(port: 3, location: 0x0210_0000, name: "FM1")]
+        let ports = Details.Port.all(places: [(3, "right"), (1, "left-back"), (2, nil)], devices: devices,
+                                     power: [["PortIndex": 3, "Watts": 1_183]])
+        #expect(ports == [.init(id: 1, name: "Left Back", device: "Hub", watts: nil), .init(id: 2, name: "Port 2", device: nil, watts: nil),
+                          .init(id: 3, name: "Right", device: "FM1", watts: 1.183)])
+        #expect(USBDevice.port(ofPath: "IOService:/a@10F/hpm2@C/Port-USB-C@3") == 3)
+        #expect(USBDevice.port(ofPath: "") == nil)
+    }
+
     // MARK: Sensors and disks
+
+    @Test func aKindOfSensorHasARange() {
+        let cores = Details.Temperature(id: "Cores", celsius: [40, 64, 61])
+        #expect(cores.range == 40...64)
+        #expect(cores.mean == 55)
+        #expect(Details.Temperature(id: "SSD", celsius: [28]).range == nil)
+        #expect(Details.Temperature(id: "Asleep", celsius: []).mean == nil)
+    }
+
+    /// The placeholder is as high as the list that takes its place.
+    @Test func theWholePowerListHasItsNames() {
+        let look = Dictionary(uniqueKeysWithValues: (Power.names).map { ($0, 1.0) })
+        #expect(Power.list([look]).map(\.0) + [Power.battery] == Power.names)
+    }
 
     @Test func performanceCoresOfAnM4Max() throws {
         let keys = (0..<90).map(String.init)
@@ -114,9 +141,11 @@ struct DetailsTests {
     }
 
     @Test func wattsForgetWhatIsLongAgo() {
-        let looks = EnergyLooks().adding([1: 0], time: 0).adding([1: 100_000_000_000], time: 6).adding([1: 106_000_000_000], time: 12)
+        let looks = EnergyLooks().adding([1: 0], time: 0).adding([1: 100_000_000_000], time: 10).adding([1: 106_000_000_000], time: 16)
         #expect(looks.watts == [1: 1])
         #expect(looks.adding([1: 200_000_000_000], time: 300).watts == nil)
+        // Two looks with a closed panel, and what macOS adds to the pause.
+        #expect(EnergyLooks().adding([1: 0], time: 0).adding([1: 11_000_000_000], time: 11).watts == [1: 1])
     }
 
     @Test func ratesOverALongPauseAreNotShownAsCurrent() {

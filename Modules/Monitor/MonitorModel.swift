@@ -8,9 +8,12 @@ final class MonitorModel {
     /// Clocks and frames need a second look; the panel should not wait a whole period for it.
     private static let secondLook = Duration.milliseconds(300)
     private static let detailPeriod = Duration.seconds(2)
-    private static let processPeriod = Duration.seconds(2)
-    /// Between two looks at the network while the panel is closed. One takes five seconds of waiting and 0.05 of work.
-    private static let networkPause = 10
+    /// Between two looks at the processes, and at the network, which takes five seconds of waiting by itself. Without a
+    /// panel to show them they are rare: they were 40 percent of the work, and `nettop` a sixth on top (2026-12-27).
+    private static let processPause = (open: Duration.seconds(2), closed: Duration.seconds(10))
+    private static let networkPause = (open: Duration.seconds(1), closed: Duration.seconds(30))
+    /// Room for macOS to wake the processor once for several things.
+    private static let slack = (open: Duration.milliseconds(50), closed: Duration.milliseconds(250))
 
     private(set) var reading: Reading?
     private(set) var history = History()
@@ -31,8 +34,7 @@ final class MonitorModel {
 
     func start() {
         run()
-        processLoops.forEach { $0.cancel() }
-        processLoops = [watchProcesses(), watchNetwork()]
+        watchProcesses()
     }
 
     func stop() {
@@ -49,6 +51,8 @@ final class MonitorModel {
         guard loop != nil else { return }
         loop?.cancel()
         isDetailed = true
+        // Looks at once, and often from now on.
+        watchProcesses()
         if let sample = await sampler.read(detailed: true) { show(sample) }
         let first = if let section { await detailReader.read(section) } else { Details?.none }
         // Stopped in the meantime.
@@ -85,25 +89,26 @@ final class MonitorModel {
         }
     }
 
-    private func watchProcesses() -> Task<Void, Never> {
-        Task { [detailReader] in
-            while !Task.isCancelled {
-                await detailReader.lookAtProcesses()
-                do { try await Task.sleep(for: Self.processPeriod) } catch { return }
-            }
-        }
+    private func watchProcesses() {
+        processLoops.forEach { $0.cancel() }
+        processLoops = [
+            repeating(Self.processPause) { [detailReader] in await detailReader.lookAtProcesses() },
+            repeating(Self.networkPause) { [detailReader] in await detailReader.lookAtNetwork() },
+        ]
     }
 
-    /// Nearly without a pause while the panel is open.
-    private func watchNetwork() -> Task<Void, Never> {
-        Task { [weak self, detailReader] in
+    /// The second look comes soon even without a panel: only two together tell something.
+    private func repeating(_ pause: (open: Duration, closed: Duration), _ look: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
+        Task { [weak self] in
+            var isFirst = true
             while !Task.isCancelled {
-                await detailReader.lookAtNetwork()
-                for _ in 0..<Self.networkPause {
-                    do { try await Task.sleep(for: Self.period) } catch { return }
-                    guard let self else { return }
-                    if isDetailed { break }
-                }
+                await look()
+                guard let isOpen = self?.isDetailed else { return }
+                let isSoon = isOpen || isFirst
+                isFirst = false
+                do {
+                    try await Task.sleep(for: isSoon ? pause.open : pause.closed, tolerance: isSoon ? Self.slack.open : Self.slack.closed)
+                } catch { return }
             }
         }
     }
@@ -128,7 +133,7 @@ final class MonitorModel {
                 let sample = await sampler.read(detailed: detailed)
                 guard !Task.isCancelled else { return }
                 if let sample { self?.show(sample) }
-                do { try await Task.sleep(for: Self.period) } catch { return }
+                do { try await Task.sleep(for: Self.period, tolerance: detailed ? Self.slack.open : Self.slack.closed) } catch { return }
             }
         }
     }

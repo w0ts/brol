@@ -53,6 +53,33 @@ struct PanelTests {
         #expect(model.details?.processes != nil)
     }
 
+    @Test func pausesWhileTheDisplaysAreOff() {
+        let center = NotificationCenter()
+        var heard: [String] = []
+        let screens = ScreenSleep(center: center, onSleep: { heard.append("off") }, onWake: { heard.append("on") })
+        center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+        center.post(name: NSWorkspace.screensDidWakeNotification, object: nil)
+        screens.stop()
+        center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+        #expect(heard == ["off", "on"])
+    }
+
+    /// As when the displays come on again.
+    @Test func aStoppedModelStartsAgain() async throws {
+        let model = MonitorModel()
+        var count = 0
+        model.onReading = { _ in count += 1 }
+        model.start()
+        while count == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        model.stop()
+        let before = count
+        try await Task.sleep(for: .seconds(2))
+        #expect(count == before)
+        model.start()
+        defer { model.stop() }
+        while count == before { try await Task.sleep(for: .milliseconds(50)) }
+    }
+
     @Test func aStoppedModelStaysStopped() async {
         let model = MonitorModel()
         await model.showDetails()

@@ -1,0 +1,43 @@
+import Foundation
+
+/// The USB-C ports: where they are, what is plugged in and the power it takes. macOS notes the power with the battery's
+/// values, about once a minute, so a Mac without a battery has none.
+enum USBPorts {
+    static func read() -> [Details.Port] {
+        let places = Registry.services("AppleHPMInterfaceType10") { entry -> (Int, String?)? in
+            guard let number = (Registry.property("PortNumber", of: entry) as? NSNumber)?.intValue else { return nil }
+            let place = Registry.inherited("port-location", of: entry) as? Data
+            return (number, place.map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) })
+        }
+        let devices = Registry.services("IOUSBHostDevice") { entry -> USBDevice? in
+            guard let port = (Registry.inherited("UsbIOPort", of: entry) as? String).flatMap(USBDevice.port),
+                  let location = Registry.property("locationID", of: entry) as? NSNumber,
+                  let name = Registry.property("USB Product Name", of: entry) as? String else { return nil }
+            return USBDevice(port: port, location: location.uint32Value, name: name)
+        }
+        let power = Registry.services("AppleSmartBattery") { Registry.property("PowerOutDetails", of: $0) as? [[String: Any]] }.first ?? []
+        return Details.Port.all(places: places, devices: devices, power: power)
+    }
+}
+
+struct USBDevice: Equatable, Sendable {
+    let port: Int
+    /// The bus, then the port at each hub on the way, four bits each.
+    let location: UInt32
+    let name: String
+
+    /// The number at the end of the port's path: …/Port-USB-C@3.
+    static func port(ofPath path: String) -> Int? { path.split(separator: "@").last.flatMap { Int($0) } }
+}
+
+extension Details.Port {
+    static func all(places: [(number: Int, place: String?)], devices: [USBDevice], power: [[String: Any]]) -> [Details.Port] {
+        places.sorted { $0.number < $1.number }.map { number, place in
+            // What is behind a hub has more digits: the hub itself is what is plugged in.
+            let device = devices.filter { $0.port == number }.min { $0.location.trailingZeroBitCount > $1.location.trailingZeroBitCount }
+            let output = power.first { ($0["PortIndex"] as? NSNumber)?.intValue == number }
+            return Details.Port(id: number, name: place.map { $0.split(separator: "-").map(\.capitalized).joined(separator: " ") } ?? "Port \(number)",
+                                device: device?.name, watts: (output?["Watts"] as? NSNumber).map { $0.doubleValue / 1_000 })
+        }
+    }
+}

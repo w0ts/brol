@@ -44,6 +44,38 @@ struct ListCard<Item: Identifiable, Content: View>: View {
     }
 }
 
+/// A line for each kind of sensor: the coolest, the mean and the hottest.
+struct TemperaturesCard: View {
+    private static let column: CGFloat = 36
+    let temperatures: [Details.Temperature]
+
+    var body: some View {
+        if !temperatures.isEmpty {
+            Card {
+                VStack(spacing: 0) {
+                    line(Text("TEMPERATURE").foregroundStyle(Tint.blue), "Min", "Mean", "Max", level: nil)
+                    ForEach(temperatures) { group in
+                        line(Text(group.id), Wording.degrees(group.range?.lowerBound), Wording.degrees(group.mean) ?? "Asleep",
+                             Wording.degrees(group.range?.upperBound), level: (group.mean ?? 0) / 100)
+                    }
+                }
+            }
+        }
+    }
+
+    private func line(_ name: some View, _ low: String?, _ mean: String, _ high: String?, level: Double?) -> some View {
+        HStack(spacing: 0) {
+            name.lineLimit(1)
+            Spacer(minLength: 4)
+            Text(low ?? "").foregroundStyle(.secondary).frame(width: Self.column, alignment: .trailing)
+            Text(mean).fixedSize().frame(width: Self.column, alignment: .trailing)
+            Text(high ?? "").foregroundStyle(.secondary).frame(width: Self.column, alignment: .trailing)
+            // Without a level only the room for it, so that the columns line up.
+            Ring(level ?? 0, thickness: 2).frame(width: 12, height: 12).padding(.leading, 6).opacity(level == nil ? 0 : 1)
+        }
+    }
+}
+
 /// Looked up once: the rows are drawn again every second.
 @MainActor
 private enum Icons {

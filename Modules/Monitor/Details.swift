@@ -36,8 +36,14 @@ struct ProcessUse: Equatable, Sendable, Identifiable {
 struct Details: Equatable, Sendable {
     struct Temperature: Equatable, Sendable, Identifiable {
         let id: String
-        /// nil while its cores sleep.
-        let celsius: Double?
+        /// Of every sensor of this kind; a sleeping core that was not awake yet has none.
+        let celsius: [Double]
+        var mean: Double? { celsius.isEmpty ? nil : celsius.reduce(0, +) / Double(celsius.count) }
+        /// nil for a single sensor: it has no range.
+        var range: ClosedRange<Double>? {
+            guard celsius.count > 1, let low = celsius.min(), let high = celsius.max() else { return nil }
+            return low...high
+        }
     }
 
     struct Fan: Equatable, Sendable, Identifiable {
@@ -53,6 +59,16 @@ struct Details: Equatable, Sendable {
         let id: String
         let value: Double
         let unit: Unit
+    }
+
+    struct Port: Equatable, Sendable, Identifiable {
+        /// macOS's number of the port.
+        let id: Int
+        /// Where it is on the Mac: Left Back.
+        let name: String
+        let device: String?
+        /// Out of the Mac; nil without anything that takes power.
+        let watts: Double?
     }
 
     struct Address: Equatable, Sendable, Identifiable {
@@ -93,9 +109,12 @@ struct Details: Equatable, Sendable {
     var addresses: [Address] = []
     var temperatures: [Details.Temperature] = []
     var power: [Measure] = []
+    /// What was used takes two looks to know.
+    var isMeasuringPower = false
     var currents: [Measure] = []
     var voltages: [Measure] = []
     var fans: [Fan] = []
+    var ports: [Port] = []
     var battery: Details.Battery?
 }
 
@@ -132,8 +151,8 @@ enum ProcessList {
 
 /// The energy each process used so far, at the last few looks.
 struct EnergyLooks: Equatable, Sendable {
-    /// Seconds the watts are a mean of: from one look to the next the list would jump.
-    static let span = 10.0
+    /// Seconds the watts are a mean of: from one look to the next the list would jump. Holds two looks with a closed panel.
+    static let span = 15.0
     /// Less is shown as 0.
     static let leastWatts = 0.0005
 
@@ -164,6 +183,9 @@ struct EnergyLooks: Equatable, Sendable {
 
 /// Counters per process at one moment.
 struct ProcessCounters: Equatable, Sendable {
+    /// Seconds. More than between two looks with a closed panel.
+    static let longestApart = 15.0
+
     struct Bytes: Equatable, Sendable {
         /// Read from the disk, or sent.
         var up: UInt64
@@ -174,9 +196,9 @@ struct ProcessCounters: Equatable, Sendable {
     var bytes: [Int32: Bytes]
     var time: Double
 
-    /// nil when the look before is too old: the sub panel was closed in between.
+    /// nil when the look before is too old: the displays were off in between.
     func recentRates(since earlier: ProcessCounters) -> [Int32: Reading.Rates]? {
-        time - earlier.time <= Looks.longestApart ? rates(since: earlier) : nil
+        time - earlier.time <= Self.longestApart ? rates(since: earlier) : nil
     }
 
     /// Bytes per second of the processes that were there both times.

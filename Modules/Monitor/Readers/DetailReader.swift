@@ -8,6 +8,8 @@ private let log = Logger(subsystem: "io.github.w0ts.brol", category: "Monitor")
 /// Reads what the sub panels show. What needs two looks to compare is looked at before a sub panel opens.
 actor DetailReader {
     private static let timeout: TimeInterval = 15
+    /// Rates over less than this say little.
+    private static let shortest = 1.0
 
     // Lazy: made here, not on the main thread.
     private lazy var smc = SMC()
@@ -50,12 +52,18 @@ actor DetailReader {
             let battery = battery()
             details.temperatures = sensors?.temperatures() ?? []
             details.power = sensors?.power(battery: battery?.watts) ?? []
+            details.isMeasuringPower = sensors?.isMeasuringPower ?? false
             details.currents = sensors?.currents(battery: battery?.amperes) ?? []
             details.voltages = sensors?.voltages(battery: battery?.volts) ?? []
             details.fans = smc?.fans ?? []
+            details.ports = USBPorts.read()
         case .battery:
-            details.battery = battery()
-            details.processes = energy.watts.map { ProcessList.top($0.map { .init(id: $0.key, path: Self.path(of: $0.key), value: $0.value) }) }
+            let battery = battery()
+            details.battery = battery
+            details.power = sensors?.power(battery: battery?.watts) ?? []
+            details.isMeasuringPower = sensors?.isMeasuringPower ?? false
+            details.ports = USBPorts.read().filter { $0.watts != nil }
+            details.processes = energy.watts.map { ProcessList.top($0.compactMap { id, watts in Self.path(of: id).map { .init(id: id, path: $0, value: watts) } }) }
         case .gpu:
             details.power = (sensors?.power(battery: nil) ?? []).filter { $0.id == "Graphics" }
         }
@@ -70,8 +78,9 @@ actor DetailReader {
 
     /// Disk and energy. Only the User's own processes: macOS does not tell about the others without root. Takes a millisecond.
     func lookAtProcesses() {
-        let usages = Self.allProcesses().reduce(into: [Int32: rusage_info_v6]()) { $0[$1] = Self.usage(of: $1) }
         let time = ProcessInfo.processInfo.systemUptime
+        if let disk, time - disk.time < Self.shortest { return }
+        let usages = Self.allProcesses().reduce(into: [Int32: rusage_info_v6]()) { $0[$1] = Self.usage(of: $1) }
         energy = energy.adding(usages.mapValues(\.ri_energy_nj), time: time)
         let now = ProcessCounters(bytes: usages.mapValues { .init(up: $0.ri_diskio_bytesread, down: $0.ri_diskio_byteswritten) }, time: time)
         diskRates = disk.flatMap(now.recentRates)
@@ -96,8 +105,8 @@ actor DetailReader {
     }
 
     private static func named(_ rates: [Int32: Reading.Rates]) -> [ProcessUse] {
-        ProcessList.top(rates.filter { $0.value.up + $0.value.down > 0 }.map {
-            ProcessUse(id: $0.key, path: path(of: $0.key), value: $0.value.up + $0.value.down, rates: $0.value)
+        ProcessList.top(rates.filter { $0.value.up + $0.value.down > 0 }.compactMap { id, rates in
+            path(of: id).map { ProcessUse(id: id, path: $0, value: rates.up + rates.down, rates: rates) }
         })
     }
 
@@ -127,12 +136,13 @@ actor DetailReader {
         return status == 0 ? usage : nil
     }
 
-    private static func path(of pid: Int32) -> String {
+    /// nil for a process that has quit since the look.
+    private static func path(of pid: Int32) -> String? {
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         if length > 0 { return String(decoding: buffer.prefix(Int(length)), as: UTF8.self) }
         let name = proc_name(pid, &buffer, UInt32(buffer.count))
-        return name > 0 ? String(decoding: buffer.prefix(Int(name)), as: UTF8.self) : "Process \(pid)"
+        return name > 0 ? String(decoding: buffer.prefix(Int(name)), as: UTF8.self) : nil
     }
 
     // MARK: System

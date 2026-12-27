@@ -122,6 +122,9 @@ enum Power {
     /// single looks do not add up when the power changes.
     static let looks = 5
     private static let parts = ["CPU", "Graphics", "Neural Engine", "Memory", display]
+    static let battery = "Battery"
+    /// The whole list, to keep its place while it is measured.
+    static let names = parts + [rest, total, adapter, battery]
 
     static func list(_ looks: [[String: Double]]) -> [(String, Double)] {
         func mean(_ name: String) -> Double? {

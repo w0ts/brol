@@ -12,6 +12,7 @@ public final class MonitorModule: BrolModule {
 
     private var model: MonitorModel?
     private var statusItem: StatusItem?
+    private var screens: ScreenSleep?
 
     public init() {}
 
@@ -21,9 +22,15 @@ public final class MonitorModule: BrolModule {
         statusItem = StatusItem(model: model)
         self.model = model
         model.start()
+        screens = ScreenSleep(onSleep: { [weak self] in
+            self?.statusItem?.close()
+            self?.model?.stop()
+        }, onWake: { [weak self] in self?.model?.start() })
     }
 
     public func stop() {
+        screens?.stop()
+        screens = nil
         model?.stop()
         statusItem?.remove()
         statusItem = nil

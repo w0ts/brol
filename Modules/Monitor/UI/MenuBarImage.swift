@@ -23,6 +23,12 @@ struct MenuBarImage: Equatable {
         memoryEnds = [app, app + wired, memory?.used ?? 0].map { Int((min(1, max(0, $0)) * Self.gaugeSteps).rounded()) }
     }
 
+    /// Off by a step at most, half a point: not worth drawing the menu bar again, which was most of Brol's work with a
+    /// closed panel (2026-12-27).
+    func looksLike(_ other: MenuBarImage) -> Bool {
+        zip(bars + memoryEnds, other.bars + other.memoryEnds).allSatisfy { abs($0 - $1) <= 1 }
+    }
+
     private static func steps(_ part: Double, of length: CGFloat) -> Int { Int((min(1, max(0, part)) * length * 2).rounded()) }
 
     /// Not bound to the main actor: AppKit may draw the image on any thread.

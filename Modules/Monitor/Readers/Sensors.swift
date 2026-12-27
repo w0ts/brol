@@ -2,16 +2,16 @@
 /// names are from Stats (Monitor-NOTICE.txt); those this Mac does not have are left out.
 final class Sensors {
     private static let places = [
-        ("Airflow Left", "TaLP"), ("Airflow Right", "TaRF"), ("Palm Rest 1", "Ts0P"), ("Palm Rest 2", "Ts1P"), ("SSD", "TH0x"),
-        ("Thunderbolt Left", "TaLT"), ("Thunderbolt Right", "TaRT"), ("Wi-Fi", "TW0P"),
+        ("Airflow", ["TaLP", "TaRF"]), ("Palm Rest", ["Ts0P", "Ts1P"]), ("SSD", ["TH0x"]), ("Thunderbolt", ["TaLT", "TaRT"]), ("Wi-Fi", ["TW0P"]),
     ]
     private static let power = [(Power.display, "PDBR"), (Power.adapter, "PDTR"), (Power.total, "PSTR")]
     private static let graphics = ["Tg1U", "Tg1k", "Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k"]
 
     private let smc: SMC
     private let energy = EnergyReport()
-    private let parts: [(name: String, keys: [String])]
-    /// A sleeping core gives no temperature; its last one stays.
+    /// One line each: every core or place of a kind, with its sensors.
+    private let groups: [(name: String, points: [[String]])]
+    /// By a point's first sensor. A sleeping core gives no temperature; its last one stays.
     private var known: [String: Double] = [:]
     private var powerLooks: [[String: Double]] = []
 
@@ -22,13 +22,12 @@ final class Sensors {
         let performance = smc.keys(from: "Tp").filter { !$0.hasPrefix("Tpx") }
         let cores = CoreSensors.byCore(performance, cores: performanceCores)
         let graphics = Self.graphics.filter { smc.value($0) != nil }
-        parts = [("Battery", smc.keys(from: "TB"))]
-            // Three sensors per point; which cores are at which point is not known.
-            + (efficiency.count == 6 ? [("CPU Efficiency Cores A", Array(efficiency[..<3])), ("CPU Efficiency Cores B", Array(efficiency[3...]))]
-                : [("CPU Efficiency Cores", efficiency)])
-            + (cores.map { $0.enumerated().map { ("CPU Performance Core \($0.offset + 1)", $0.element) } } ?? [("CPU Performance Cores", performance)])
-            + (graphics.isEmpty ? [("Graphics", smc.keys(from: "Tg"))] : graphics.enumerated().map { ("Graphics \($0.offset + 1)", [$0.element]) })
-            + Self.places.map { ($0.0, [$0.1]) }
+        groups = [("Battery", [smc.keys(from: "TB")]),
+                  // Three sensors per point; which cores are at which point is not known.
+                  ("CPU Efficiency Cores", efficiency.count == 6 ? [Array(efficiency[..<3]), Array(efficiency[3...])] : [efficiency]),
+                  ("CPU Performance Cores", cores ?? [performance]),
+                  ("Graphics", graphics.isEmpty ? [smc.keys(from: "Tg")] : graphics.map { [$0] })]
+            + Self.places.map { ($0.0, $0.1.map { [$0] }) }
     }
 
     func forget() { (known, powerLooks) = ([:], []) }
@@ -42,16 +41,20 @@ final class Sensors {
     }
 
     func temperatures() -> [Details.Temperature] {
-        parts.compactMap { name, keys in
-            let values = keys.compactMap(smc.value)
-            guard !values.isEmpty else { return nil }
-            if let now = Temperatures.mean(values) { known[name] = now }
-            return .init(id: name, celsius: known[name])
+        groups.compactMap { name, points in
+            let present = points.map { keys in (id: keys.first ?? "", values: keys.compactMap(smc.value)) }.filter { !$0.values.isEmpty }
+            guard !present.isEmpty else { return nil }
+            for point in present {
+                if let now = Temperatures.mean(point.values) { known[point.id] = now }
+            }
+            return .init(id: name, celsius: present.compactMap { known[$0.id] })
         }
     }
 
+    var isMeasuringPower: Bool { powerLooks.count < 2 }
+
     func power(battery: Double?) -> [Details.Measure] {
-        (Power.list(powerLooks) + [battery.map { ("Battery", $0) }].compactMap { $0 })
+        (Power.list(powerLooks) + [battery.map { (Power.battery, $0) }].compactMap { $0 })
             .map { .init(id: $0.0, value: $0.1, unit: .watts) }
     }
 

@@ -144,7 +144,7 @@ final class StatusItem: NSObject {
         NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
-    private func close() {
+    func close() {
         panel?.close()
         (panel, opened) = (nil, nil)
         side.close()
@@ -160,10 +160,9 @@ final class StatusItem: NSObject {
         reading?.battery.map(draw)
         guard let button = gauges.button else { return }
         let picture = MenuBarImage(reading)
-        if picture != shown {
-            shown = picture
-            button.image = picture.image()
-        }
+        if let shown, picture.looksLike(shown) { return }
+        shown = picture
+        button.image = picture.image()
         button.setAccessibilityLabel(reading.map(Wording.menuBar) ?? "System Monitor")
     }
 
@@ -176,7 +175,8 @@ final class StatusItem: NSObject {
         }
         let title = Wording.batteryTitle(state)
         if button.title != title { button.title = title }
-        button.setAccessibilityLabel("Battery " + Wording.batteryDetail(state))
+        let label = "Battery " + Wording.batteryDetail(state)
+        if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
     }
 }
 
