@@ -101,14 +101,6 @@ struct PowerCard: View {
                 line(PowerUse.Name.rest, Tint.gray, rest)
                     .help("What is left of the total: these have no sensor of their own. Also the keyboard, speakers and conversion losses.")
             }
-            if let total = power.total {
-                Divider().padding(.vertical, 3)
-                HStack {
-                    Text("Total").padding(.leading, 14)
-                    Spacer()
-                    Text(text(total))
-                }
-            }
         }
     }
 
