@@ -8,7 +8,7 @@ struct PowerUseTests {
     private static let phone = Details.Port(id: 3, name: "Right", device: "Phone", watts: 1), empty = Details.Port(id: 1, name: "Left", device: nil, watts: nil)
 
     private func sum(_ power: PowerUse) -> Double {
-        power.parts.reduce(0) { $0 + $1.watts } + power.ports.reduce(0) { $0 + ($1.watts ?? 0) } + power.restWatts
+        power.parts.reduce(0) { $0 + $1.watts } + power.ports.reduce(0) { $0 + ($1.watts ?? 0) } + (power.rest ?? 0)
     }
 
     @Test func onBatteryEverythingComesFromIt() {
@@ -22,12 +22,12 @@ struct PowerUseTests {
         #expect(power.parts[2].watts == 1.5)
     }
 
-    /// USB is not in "Everything Else", and that is only what its own lines say.
-    @Test func everythingElseUnfolds() {
+    /// Its line is the sum of what it unfolds into; USB is not in the rest.
+    @Test func theCPUUnfolds() {
         let power = PowerUse(looks: [Self.look], ports: [Self.phone])
-        #expect(power.rest == [.init(id: "Neural Engine", watts: 0.25), .init(id: "Rest of the Chip", watts: 2),
-                               .init(id: "SSD, Wi-Fi, Fans and More", watts: 7.75)])
-        #expect(power.restWatts == 10)
+        #expect(power.chip == [.init(id: "Cores", watts: 2), .init(id: "Neural Engine", watts: 0.25), .init(id: "Rest of the Chip", watts: 2)])
+        #expect(power.parts.first == .init(id: "CPU", watts: 4.25))
+        #expect(power.rest == 7.75)
         #expect(sum(power) == 16)
     }
 
@@ -52,35 +52,39 @@ struct PowerUseTests {
         let seen = [calm, busy.merging(["Whole Chip": 6.25]) { $1 }, calm.merging(["Whole Chip": 16.25]) { $1 }, calm]
         let looks = seen.reduce([]) { PowerUse.adding($1, to: $0) }
         #expect(looks.map { $0["Whole Chip"] } == [6.25, 16.25, 6.25, nil])
-        #expect(PowerUse(looks: looks, ports: []).rest[1] == .init(id: "Rest of the Chip", watts: 2))
+        #expect(PowerUse(looks: looks, ports: []).chip[2] == .init(id: "Rest of the Chip", watts: 2))
         #expect((0..<PowerUse.looks + 3).reduce([]) { looks, _ in PowerUse.adding(calm, to: looks) }.count == PowerUse.looks)
     }
 
     /// Sensors that do not change together can give more parts than total.
     @Test func nothingIsNegative() {
         let power = PowerUse(looks: [Self.look.merging(["Battery": -3, "Whole Chip": 1]) { $1 }], ports: [])
-        #expect(power.rest.allSatisfy { $0.watts == 0 })
+        #expect(power.rest == 0)
+        #expect(power.chip.last?.watts == 0)
     }
 
     @Test func aMacWithoutABattery() {
         let power = PowerUse(looks: [["CPU": 5, "Total Power": 20, "Power Adapter": 21]], ports: [])
         #expect(power.battery == nil)
         #expect(power.total == 20)
-        #expect(power.rest == [.init(id: "SSD, Wi-Fi, Fans and More", watts: 15)])
+        #expect(power.chip == [.init(id: "Cores", watts: 5)])
+        #expect(power.rest == 15)
     }
 
     /// As on a macOS that moved the counter: no 0 W, and no rest that hides it.
     @Test func aCPUWithoutACounterIsLeftOut() {
         let power = PowerUse(looks: [["CPU": 0, "Display": 12, "Total Power": 40]], ports: [])
         #expect(power.parts.map(\.id) == ["Display"])
-        #expect(power.rest.isEmpty)
+        #expect(power.chip.isEmpty)
+        #expect(power.rest == nil)
         #expect(PowerUse(looks: [], ports: []).total == nil)
     }
 
     @Test func thePlaceholderHasTheSameLines() {
         let real = PowerUse(looks: [Self.look], ports: [Self.phone]), empty = PowerUse.placeholder(ports: [Self.phone])
         #expect(empty.parts.map(\.id) == real.parts.map(\.id))
-        #expect(empty.rest.map(\.id) == real.rest.map(\.id))
+        #expect(empty.chip.map(\.id) == real.chip.map(\.id))
+        #expect(empty.rest != nil)
         #expect(empty.battery != nil && empty.total != nil)
     }
 

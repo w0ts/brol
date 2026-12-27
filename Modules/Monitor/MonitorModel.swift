@@ -21,8 +21,8 @@ final class MonitorModel {
     private(set) var section: Section?
     /// Of `section`; nil until its first look.
     private(set) var details: Details?
-    /// Whether "Everything Else" in the power list shows its parts.
-    private(set) var isRestOpen = false
+    /// Whether the CPU in the power list shows its parts.
+    private(set) var isCPUOpen = false
     @ObservationIgnored private(set) var isDetailed = false
     @ObservationIgnored var onReading: (Reading) -> Void = { _ in }
     @ObservationIgnored var onDetails: () -> Void = {}
@@ -91,8 +91,8 @@ final class MonitorModel {
         }
     }
 
-    func toggleRest() {
-        isRestOpen.toggle()
+    func toggleCPU() {
+        isCPUOpen.toggle()
         // The panel has another height now.
         onDetails()
     }

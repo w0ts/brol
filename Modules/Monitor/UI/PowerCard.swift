@@ -11,8 +11,8 @@ struct PowerCard: View {
     let isMeasuring: Bool
     /// nil on a Mac without one.
     let battery: Reading.Battery?
-    let isRestOpen: Bool
-    let onRest: () -> Void
+    let isCPUOpen: Bool
+    let onCPU: () -> Void
 
     private var ports: [Details.Port] {
         let most = power.ports.sorted { ($0.watts ?? 0) > ($1.watts ?? 0) }.prefix(Self.mostPorts)
@@ -77,7 +77,7 @@ struct PowerCard: View {
 
     private var bar: [SplitBar.Part] {
         power.parts.map { .init(value: $0.watts, color: Self.color(of: $0.id)) }
-            + power.ports.map { .init(value: $0.watts ?? 0, color: Tint.purple) } + [.init(value: power.restWatts, color: Tint.gray)]
+            + power.ports.map { .init(value: $0.watts ?? 0, color: Tint.purple) } + [.init(value: power.rest ?? 0, color: Tint.gray)]
     }
 
     private static func color(of part: String) -> Color {
@@ -91,36 +91,15 @@ struct PowerCard: View {
 
     private var list: some View {
         VStack(spacing: 1) {
-            ForEach(power.parts) { line($0.id, Self.color(of: $0.id), $0.watts) }
+            ForEach(power.parts) { part in
+                if part.id == PowerUse.Name.cpu { cpu(part) } else { line(part.id, Self.color(of: part.id), part.watts) }
+            }
             ForEach(power.ports) { port in
                 line("USB · \(port.device ?? port.name)", Tint.purple, port.watts ?? 0).help("USB port \(port.name)")
             }
-            if !power.rest.isEmpty {
-                Button(action: onRest) {
-                    HStack(spacing: 6) {
-                        swatch(Tint.gray)
-                        Text(PowerUse.Name.rest)
-                        Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(isRestOpen ? 90 : 0))
-                        Spacer()
-                        Text(text(power.restWatts))
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityValue("\(text(power.restWatts)), \(isRestOpen ? "expanded" : "collapsed")")
-                if isRestOpen {
-                    ForEach(power.rest) { part in
-                        HStack {
-                            Text(part.id).lineLimit(1)
-                            Spacer()
-                            Text(text(part.watts))
-                        }
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 14)
-                        .help(part.id == PowerUse.Name.unmeasured ? "What is left of the total: these have no sensor of their own. Also the keyboard, speakers and conversion losses." : "")
-                    }
-                }
+            if let rest = power.rest {
+                line(PowerUse.Name.rest, Tint.gray, rest)
+                    .help("What is left of the total: these have no sensor of their own. Also the keyboard, speakers and conversion losses.")
             }
             if let total = power.total {
                 Divider().padding(.vertical, 3)
@@ -129,6 +108,34 @@ struct PowerCard: View {
                     Spacer()
                     Text(text(total))
                 }
+            }
+        }
+    }
+
+    /// Unfolds into the parts of the chip.
+    @ViewBuilder private func cpu(_ part: PowerUse.Part) -> some View {
+        Button(action: onCPU) {
+            HStack(spacing: 6) {
+                swatch(Self.color(of: part.id))
+                Text(part.id)
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isCPUOpen ? 90 : 0))
+                Spacer()
+                Text(text(part.watts))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue("\(text(part.watts)), \(isCPUOpen ? "expanded" : "collapsed")")
+        if isCPUOpen {
+            ForEach(power.chip) { part in
+                HStack {
+                    Text(part.id).lineLimit(1)
+                    Spacer()
+                    Text(text(part.watts))
+                }
+                .foregroundStyle(.secondary)
+                .padding(.leading, 14)
             }
         }
     }

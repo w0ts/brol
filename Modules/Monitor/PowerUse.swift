@@ -9,7 +9,7 @@ struct PowerUse: Equatable, Sendable {
     enum Name {
         static let cpu = "CPU", graphics = "Graphics", memory = "Memory", controller = "Memory Controller", neural = "Neural Engine"
         static let display = "Display", chip = "Whole Chip", total = "Total Power", adapter = "Power Adapter", battery = "Battery"
-        static let rest = "Everything Else", chipRest = "Rest of the Chip", unmeasured = "SSD, Wi-Fi, Fans and More"
+        static let cores = "Cores", chipRest = "Rest of the Chip", rest = "SSD, Wi-Fi, Fans and More"
     }
 
     /// How many looks a second apart to average: the sensors do not change at the same moment, and the load jumps.
@@ -17,12 +17,14 @@ struct PowerUse: Equatable, Sendable {
     /// Less than this flows nowhere.
     static let least = 0.05
 
-    /// Of the Mac itself, without what it cannot tell apart.
+    /// Of the Mac itself, without what it cannot tell apart. The CPU is the sum of `chip`.
     var parts: [Part]
     /// The USB ports that give power.
     var ports: [Details.Port]
-    /// What the total has beyond the parts and the ports. Empty when the total or the CPU is not known.
-    var rest: [Part]
+    /// What the CPU's line unfolds into (the User, 2026-12-27). Empty when the CPU is not known.
+    var chip: [Part]
+    /// What the total has beyond the parts and the ports: these have no sensor. nil when the total or the CPU is not known.
+    var rest: Double?
     /// With the ports, without what goes into the battery.
     var total: Double?
     /// nil without one.
@@ -32,7 +34,6 @@ struct PowerUse: Equatable, Sendable {
 
     /// The Mac without its ports.
     var own: Double? { total.map { max(0, $0 - ports.reduce(0) { $0 + ($1.watts ?? 0) }) } }
-    var restWatts: Double { rest.reduce(0) { $0 + $1.watts } }
 
     init(looks: [[String: Double]], ports: [Details.Port]) {
         func mean(_ name: String) -> Double? {
@@ -44,25 +45,20 @@ struct PowerUse: Equatable, Sendable {
             return values.isEmpty ? nil : Part(id: id, watts: values.reduce(0, +))
         }
         // A CPU that uses nothing is a counter that does not count.
-        let cpu = part(Name.cpu, [Name.cpu]).flatMap { $0.watts > 0 ? $0 : nil }
-        let onChip = [cpu, part(Name.graphics, [Name.graphics]), part(Name.memory, [Name.memory, Name.controller])].compactMap { $0 }
-        parts = onChip + [part(Name.display, [Name.display])].compactMap { $0 }
+        chip = mean(Name.cpu).flatMap { $0 > 0 ? $0 : nil }.map { cores in
+            [Part(id: Name.cores, watts: cores), part(Name.neural, [Name.neural]), Self.chipRest(looks).map { Part(id: Name.chipRest, watts: max(0, $0)) }]
+                .compactMap { $0 }
+        } ?? []
+        let cpu = chip.isEmpty ? nil : Part(id: Name.cpu, watts: chip.reduce(0) { $0 + $1.watts })
+        parts = [cpu, part(Name.graphics, [Name.graphics]), part(Name.memory, [Name.memory, Name.controller]), part(Name.display, [Name.display])]
+            .compactMap { $0 }
         self.ports = ports.filter { ($0.watts ?? 0) > 0 }
         adapter = mean(Name.adapter).flatMap { $0 > Self.least ? $0 : nil }
         battery = mean(Name.battery)
         // The controller's own total comes a second late, and holds what goes into the battery.
         total = if let battery, mean(Name.adapter) != nil { max(0, (adapter ?? 0) - battery) } else { mean(Name.total) }
-        rest = []
-        guard let own, cpu != nil else { return }
-        var left = max(0, own - parts.reduce(0) { $0 + $1.watts })
-        func take(_ watts: Double) -> Double {
-            let taken = min(left, max(0, watts))
-            left -= taken
-            return taken
-        }
-        let neural = mean(Name.neural).map { Part(id: Name.neural, watts: take($0)) }
-        let chip = Self.chipRest(looks).map { Part(id: Name.chipRest, watts: take($0)) }
-        rest = [neural, chip].compactMap { $0 } + [Part(id: Name.unmeasured, watts: left)]
+        rest = nil
+        if let own, cpu != nil { rest = max(0, own - parts.reduce(0) { $0 + $1.watts }) }
     }
 
     /// What the chip uses beyond its counters. Look by look: the newest one does not have the whole chip yet.

@@ -9,8 +9,8 @@ struct DetailPanel: View {
     let details: Details?
     /// Without the main panel, as the battery's own one.
     var isAlone = false
-    var isRestOpen = false
-    var onRest: () -> Void = {}
+    var isCPUOpen = false
+    var onCPU: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 7) {
@@ -127,7 +127,7 @@ struct DetailPanel: View {
 
     @ViewBuilder private var power: some View {
         if let power = details?.power {
-            PowerCard(power: power, isMeasuring: details?.isMeasuringPower ?? false, battery: reading.battery, isRestOpen: isRestOpen, onRest: onRest)
+            PowerCard(power: power, isMeasuring: details?.isMeasuringPower ?? false, battery: reading.battery, isCPUOpen: isCPUOpen, onCPU: onCPU)
         }
     }
 

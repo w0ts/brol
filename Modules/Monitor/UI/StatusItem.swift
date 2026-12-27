@@ -185,7 +185,7 @@ struct LivePanel: View {
     var body: some View {
         if let reading = model.reading, let only {
             DetailPanel(section: only, reading: reading, history: model.history, details: model.details, isAlone: true,
-                        isRestOpen: model.isRestOpen, onRest: model.toggleRest)
+                        isCPUOpen: model.isCPUOpen, onCPU: model.toggleCPU)
         } else if let reading = model.reading {
             MonitorPanel(reading: reading, history: model.history, selected: model.section, onPoint: onPoint)
         } else {
