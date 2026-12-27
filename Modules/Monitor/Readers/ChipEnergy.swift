@@ -11,6 +11,14 @@ enum ChipEnergy {
     /// One plain number, of the kind "power".
     private static let kind: Int64 = 1 | 2 << 16 | 1 << 32
 
+    /// The CPU's counter by group of cores, the efficiency cores first. Found on an M4 Max in macOS's own table, next to
+    /// the CPU's: the groups add up to it, and only the others follow a heavy load. Not known for other chips.
+    static let coreGroups = "Core Groups"
+    private static let coreGroupsPlace: UInt64 = 17
+    private static let coreGroupsKeys: [String: UInt64] = ["AppleT6041CLPC": 0xac83_8c7b]
+    /// Up to four numbers, of the kind "power".
+    private static let listKind: Int64 = 4 | 2 << 16 | 1 << 32
+
     /// By driver, in the order of `names`.
     private static let keys: [String: [UInt64]] = [
         "AppleT6000CLPCv3": [0x4747_9059, 0x4519_bf1e, 0x9aaa_17f8, 0xd6ca_0cfb, 0x05ca_c729],
@@ -38,15 +46,18 @@ enum ChipEnergy {
         return Registry.services("AppleCLPC") { entry -> [NSMutableDictionary]? in
             var driver: UInt64 = 0
             guard IORegistryEntryGetRegistryEntryID(entry, &driver) == KERN_SUCCESS,
-                  let bundle = Registry.property("CFBundleIdentifier", of: entry) as? String,
-                  let keys = keys[bundle.replacingOccurrences(of: "com.apple.driver.", with: "")] else { return nil }
-            return zip(names, zip(places, keys)).map { name, id in
-                channel(name, id: id.0 << 32 | id.1, driver: driver)
+                  let bundle = (Registry.property("CFBundleIdentifier", of: entry) as? String)?
+                      .replacingOccurrences(of: "com.apple.driver.", with: ""),
+                  let keys = keys[bundle] else { return nil }
+            let single = zip(names, zip(places, keys)).map { name, id in
+                channel(name, id: id.0 << 32 | id.1, kind: kind, driver: driver)
             }
+            guard let groups = coreGroupsKeys[bundle] else { return single }
+            return single + [channel(coreGroups, id: coreGroupsPlace << 32 | groups, kind: listKind, driver: driver)]
         }.flatMap { $0 }
     }
 
-    private static func channel(_ name: String, id: UInt64, driver: UInt64) -> NSMutableDictionary {
+    private static func channel(_ name: String, id: UInt64, kind: Int64, driver: UInt64) -> NSMutableDictionary {
         ["DriverID": NSNumber(value: driver), "DriverName": "AppleCLPC",
          "IOReportGroupName": "CLPC", "IOReportSubGroupName": "Energy Counters",
          "IOReportChannelInfo": ["IOReportChannelUnit": NSNumber(value: nanojoules)],

@@ -9,7 +9,8 @@ struct PowerUse: Equatable, Sendable {
     enum Name {
         static let cpu = "CPU", graphics = "Graphics", memory = "Memory", controller = "Memory Controller", neural = "Neural Engine"
         static let display = "Display", chip = "Whole Chip", total = "Total Power", adapter = "Power Adapter", battery = "Battery"
-        static let cores = "Cores", chipRest = "Rest of the Chip", rest = "SSD, Wi-Fi, Fans and More"
+        static let efficiency = "Efficiency Cores", performance = "Performance Cores"
+        static let cores = "Cores",chipRest = "Rest of the Chip", rest = "SSD, Wi-Fi, Fans and More"
     }
 
     /// How many looks a second apart to average: the sensors do not change at the same moment, and the load jumps.
@@ -46,8 +47,9 @@ struct PowerUse: Equatable, Sendable {
         }
         // A CPU that uses nothing is a counter that does not count.
         chip = mean(Name.cpu).flatMap { $0 > 0 ? $0 : nil }.map { cores in
-            [Part(id: Name.cores, watts: cores), part(Name.neural, [Name.neural]), Self.chipRest(looks).map { Part(id: Name.chipRest, watts: max(0, $0)) }]
-                .compactMap { $0 }
+            let types = [Name.efficiency, Name.performance].compactMap { part($0, [$0]) }
+            let others = [part(Name.neural, [Name.neural]), Self.chipRest(looks).map { Part(id: Name.chipRest, watts: max(0, $0)) }]
+            return (types.count == 2 ? types : [Part(id: Name.cores, watts: cores)]) + others.compactMap { $0 }
         } ?? []
         let cpu = chip.isEmpty ? nil : Part(id: Name.cpu, watts: chip.reduce(0) { $0 + $1.watts })
         parts = [cpu, part(Name.graphics, [Name.graphics]), part(Name.memory, [Name.memory, Name.controller]), part(Name.display, [Name.display])]
@@ -71,6 +73,12 @@ struct PowerUse: Equatable, Sendable {
         return differences.isEmpty ? 0 : differences.reduce(0, +) / Double(differences.count)
     }
 
+    /// `groups`: one number per group of cores, the efficiency cores first. Empty when they are not told apart.
+    static func byCoreType(_ groups: [Double]) -> [String: Double] {
+        guard groups.count > 1 else { return [:] }
+        return [Name.efficiency: groups[0], Name.performance: groups.dropFirst().reduce(0, +)]
+    }
+
     /// The whole chip's power comes a second after the counters': it belongs to the look before.
     static func adding(_ look: [String: Double], to looks: [[String: Double]]) -> [[String: Double]] {
         var now = look
@@ -81,7 +89,7 @@ struct PowerUse: Equatable, Sendable {
 
     /// As high as the real one, to keep its place while it is measured.
     static func placeholder(ports: [Details.Port]) -> PowerUse {
-        let names = [Name.cpu, Name.graphics, Name.memory, Name.neural, Name.display, Name.chip, Name.adapter, Name.battery]
+        let names = [Name.cpu, Name.efficiency, Name.performance, Name.graphics, Name.memory, Name.neural,Name.display, Name.chip, Name.adapter, Name.battery]
         return PowerUse(looks: [Dictionary(uniqueKeysWithValues: names.map { ($0, 1.0) })], ports: ports)
     }
 }

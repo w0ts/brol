@@ -86,10 +86,11 @@ final class EnergyReport {
 
     /// Since the last call; empty the first time.
     func read() -> [String: Double] {
-        guard let (items, seconds) = subscription.read(channel: { Self.names[$0] != nil }) else { return [:] }
-        let parts = items.compactMap { item -> (String, Double)? in
-            guard let name = Self.names[item.channel], let unit = Energy.joules(per: item.unit) else { return nil }
-            return (name, Double(item.number) * unit / seconds)
+        guard let (items, seconds) = subscription.read(channel: { Self.names[$0] != nil || $0 == ChipEnergy.coreGroups }) else { return [:] }
+        let parts = items.flatMap { item -> [(String, Double)] in
+            guard let unit = Energy.joules(per: item.unit) else { return [] }
+            if let name = Self.names[item.channel] { return [(name, Double(item.number) * unit / seconds)] }
+            return PowerUse.byCoreType(item.list.map { Double($0) * unit / seconds }).map { ($0.key, $0.value) }
         }
         return Dictionary(parts, uniquingKeysWith: +)
     }

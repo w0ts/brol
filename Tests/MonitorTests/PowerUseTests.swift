@@ -31,6 +31,17 @@ struct PowerUseTests {
         #expect(sum(power) == 16)
     }
 
+    /// The two groups of performance cores of an M4 Max are one line.
+    @Test func theCoresByType() {
+        let types = PowerUse.byCoreType([0.5, 1, 0.5])
+        #expect(types == ["Efficiency Cores": 0.5, "Performance Cores": 1.5])
+        #expect(PowerUse.byCoreType([]).isEmpty)
+        let power = PowerUse(looks: [Self.look.merging(types) { $1 }], ports: [Self.phone])
+        #expect(power.chip.map(\.id) == ["Efficiency Cores", "Performance Cores", "Neural Engine", "Rest of the Chip"])
+        #expect(power.parts.first == .init(id: "CPU", watts: 4.25))
+        #expect(sum(power) == 16)
+    }
+
     /// macOS tells the power up to a minute later.
     @Test func aDeviceShowsAsSoonAsItIsPluggedIn() {
         let camera = Details.Port(id: 2, name: "Left Front", device: "Camera", watts: nil)
@@ -89,7 +100,8 @@ struct PowerUseTests {
     }
 
     @Test func thePlaceholderHasTheSameLines() {
-        let real = PowerUse(looks: [Self.look], ports: [Self.phone]), empty = PowerUse.placeholder(ports: [Self.phone])
+        let real = PowerUse(looks: [Self.look.merging(PowerUse.byCoreType([1, 1])) { $1 }], ports: [Self.phone])
+        let empty = PowerUse.placeholder(ports: [Self.phone])
         #expect(empty.parts.map(\.id) == real.parts.map(\.id))
         #expect(empty.chip.map(\.id) == real.chip.map(\.id))
         #expect(empty.rest != nil)

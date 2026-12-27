@@ -9,8 +9,13 @@ final class ReportSubscription {
         let channel: String
         let unit: String
         let number: Int64
+        /// Of a counter with several numbers; empty for the others.
+        let list: [Int64]
         let residency: Residency
     }
+
+    /// How a counter with several numbers is marked, and how many it holds at most.
+    private static let listFormat: Int32 = 4, listPlaces: Int32 = 4
 
     private let library: Library
     private let channels: CFMutableDictionary
@@ -60,8 +65,14 @@ final class ReportSubscription {
             guard isWanted(channel) else { return nil }
             return Item(group: text(library.group(item)), channel: channel,
                         unit: text(library.unit(item)).trimmingCharacters(in: .whitespaces),
-                        number: library.number(item, 0), residency: residency(item))
+                        number: library.number(item, 0), list: list(item), residency: residency(item))
         }, now - last.time)
+    }
+
+    private func list(_ item: CFDictionary) -> [Int64] {
+        guard library.format(item) & 0xff == Self.listFormat else { return [] }
+        // Places that are not used hold the lowest number there is.
+        return (0..<Self.listPlaces).map { library.listNumber(item, $0) }.filter { $0 >= 0 }
     }
 
     private func residency(_ item: CFDictionary) -> Residency {
@@ -90,6 +101,7 @@ private struct Library {
 
     let copy: Copy, merge: Merge, subscribe: Subscribe, sample: Sample, delta: Delta
     let group: Text, channel: Text, unit: Text, stateCount: Count, stateName: StateText, stateTime: Number, number: Number
+    let format: Count, listNumber: Number
 
     init?() {
         guard let handle = dlopen("/usr/lib/libIOReport.dylib", RTLD_NOW) else { return nil }
@@ -101,10 +113,12 @@ private struct Library {
               let delta: Delta = find("CreateSamplesDelta"), let group: Text = find("ChannelGetGroup"),
               let channel: Text = find("ChannelGetChannelName"), let unit: Text = find("ChannelGetUnitLabel"), let stateCount: Count = find("StateGetCount"),
               let stateName: StateText = find("StateGetNameForIndex"),
-              let stateTime: Number = find("StateGetResidency"), let number: Number = find("SimpleGetIntegerValue")
+              let stateTime: Number = find("StateGetResidency"), let number: Number = find("SimpleGetIntegerValue"),
+              let format: Count = find("ChannelGetFormat"), let listNumber: Number = find("ArrayGetValueAtIndex")
         else { return nil }
         (self.copy, self.merge, self.subscribe, self.sample, self.delta) = (copy, merge, subscribe, sample, delta)
         (self.group, self.channel, self.unit, self.stateCount) = (group, channel, unit, stateCount)
         (self.stateName, self.stateTime, self.number) = (stateName, stateTime, number)
+        (self.format, self.listNumber) = (format, listNumber)
     }
 }
