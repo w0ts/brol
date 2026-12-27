@@ -1,6 +1,7 @@
 import BrolKit
 import Darwin
 import Foundation
+import IOKit.ps
 import os
 
 private let log = Logger(subsystem: "io.github.w0ts.brol", category: "Monitor")
@@ -194,10 +195,16 @@ actor DetailReader {
         }
     }
 
+    private static func adapterRating() -> Int? {
+        let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
+        return (adapter?[kIOPSPowerAdapterWattsKey] as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil }
+    }
+
     private func battery() -> Details.Battery? {
         Registry.services("AppleSmartBattery") { entry -> Details.Battery? in
             func number(_ key: String) -> NSNumber? { Registry.property(key, of: entry) as? NSNumber }
-            var battery = Details.Battery(cycles: number("CycleCount")?.intValue, celsius: smc?.batteryCelsius)
+            var battery = Details.Battery(cycles: number("CycleCount")?.intValue, celsius: smc?.batteryCelsius, adapterVolts: smc?.adapterVolts,
+                                          adapterRating: Self.adapterRating())
             let cells = Registry.property("BatteryData", of: entry) as? [String: Any]
             if let now = (cells?["NominalChargeCapacity"] as? NSNumber)?.doubleValue,
                let new = (cells?["DesignCapacity"] as? NSNumber)?.doubleValue, new > 0 {

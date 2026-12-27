@@ -110,6 +110,13 @@ struct CalculationsTests {
         #expect(Clocks.tables(ofClusters: Data()).isEmpty)
     }
 
+    @Test func adapterVoltsOnlyWithAnAdapter() {
+        #expect(Adapter.volts(11.858) == 11.858)
+        #expect(Adapter.volts(4.7) == 4.7)
+        #expect(Adapter.volts(0.02) == nil)
+        #expect(Adapter.volts(nil) == nil)
+    }
+
     @Test func controllerMessageHasItsSize() {
         #expect(SMC.messageSize == 80)
     }

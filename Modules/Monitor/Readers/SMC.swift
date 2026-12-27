@@ -68,6 +68,10 @@ final class SMC {
         return milliamperes * millivolts / 1_000_000
     }
 
+    /// Measured where the power comes in, so a little less than the adapter was asked for. nil without one.
+    /// Times the current (ID0R) it is the adapter's power (PDTR), measured with a 20 W adapter.
+    var adapterVolts: Double? { Adapter.volts(value("VD0R")) }
+
     var batteryCelsius: Double? { Temperatures.mean(keys(from: "TB").compactMap(value)) }
 
     func keys(from prefix: String) -> [String] { keys.filter { $0.hasPrefix(prefix) }.sorted() }

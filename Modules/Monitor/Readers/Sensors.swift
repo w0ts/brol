@@ -63,7 +63,8 @@ final class Sensors {
     }
 
     func voltages(battery: Double?) -> [Details.Measure] {
-        [battery.map { .init(id: "Battery", value: $0, unit: .volts) }].compactMap { $0 }
+        [(PowerUse.Name.adapter, smc.adapterVolts), (PowerUse.Name.battery, battery)]
+            .compactMap { name, volts in volts.map { .init(id: name, value: $0, unit: .volts) } }
             + measures([("Power Bus Rail", "VP0R")], .volts)
     }
 

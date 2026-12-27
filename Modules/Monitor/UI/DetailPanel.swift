@@ -144,6 +144,10 @@ struct DetailPanel: View {
                 Row("Health", Wording.percent(details?.battery?.health))
                 Row("Charge Cycles", details?.battery?.cycles.map(String.init))
                 Row("Temperature", Wording.degrees(details?.battery?.celsius))
+                if let watts = details?.battery?.adapterRating { Row("Adapter Rating", "\(watts) W") }
+                if let volts = details?.battery?.adapterVolts {
+                    Row("Adapter Voltage", Wording.measure(.init(id: "", value: volts, unit: .volts)))
+                }
             }
         }
         power

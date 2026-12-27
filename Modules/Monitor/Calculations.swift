@@ -104,6 +104,13 @@ enum Temperatures {
     }
 }
 
+enum Adapter {
+    /// USB gives at least 5 V, and a weak cable takes some of it. Below this nothing is plugged in.
+    private static let leastVolts = 4.0
+
+    static func volts(_ sensor: Double?) -> Double? { sensor.flatMap { $0 >= leastVolts ? $0 : nil } }
+}
+
 /// From where on a part is warm, and hot. Apple gives no limits but the battery's surroundings (35°); these are Brol's
 /// own, from what is usual: chips slow down near 100°, SSDs near 70° to 80°, and skin finds 42° hot.
 struct HeatLimits: Equatable, Sendable {

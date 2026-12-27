@@ -91,6 +91,10 @@ struct Details: Equatable, Sendable {
         var cycles: Int?
         var celsius: Double?
         var volts: Double?
+        /// Of the power adapter; nil without one.
+        var adapterVolts: Double?
+        /// What the adapter says it can give.
+        var adapterRating: Int?
     }
 
     var section: Section
