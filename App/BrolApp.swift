@@ -71,6 +71,13 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         updates.appLaunched()
     }
 
+    /// Opening Brol again while it runs: the way in when its icon does not show, behind the notch or switched off.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        // No icon was made: this Brol only installs itself.
+        if statusItem != nil { preferences.show() }
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         registry.stopAll()
         updates.appQuits()
