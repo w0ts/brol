@@ -28,6 +28,7 @@ public protocol BrolModule: AnyObject {
     func start() throws
     /// Must undo everything `start` did: hot keys, event taps, remaps.
     func stop()
+    /// Quick actions; without one the module has no icon in the menu.
     func menuItems() -> [NSMenuItem]
 
     // MARK: Preferences
@@ -50,6 +51,7 @@ public extension BrolModule {
     var standaloneApps: [StandaloneApp] { [] }
     var pausesForStandaloneApps: Bool { false }
     var statusImage: NSImage? { nil }
+    func menuItems() -> [NSMenuItem] { [] }
     var symbol: String { "puzzlepiece.extension" }
     var summary: String { "" }
     func canEditSettings(whileRunning running: Bool) -> Bool { running }

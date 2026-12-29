@@ -17,7 +17,6 @@ public final class GesturesModule: BrolModule {
     private let trail = TrailOverlay()
     private var tap: RightButtonTap?
     private var observers: [any NSObjectProtocol] = []
-    private var openSettings: @MainActor () -> Void = {}
 
     public init() {}
 
@@ -56,25 +55,10 @@ public final class GesturesModule: BrolModule {
         trail.hide()
     }
 
-    public func menuItems() -> [NSMenuItem] {
-        let count = cached.gestures.filter { $0.isEnabled && $0.action != nil }.count
-        let status = NSMenuItem(title: count == 1 ? "1 gesture" : "\(count) gestures", action: nil, keyEquivalent: "")
-        status.isEnabled = false
-        let edit = NSMenuItem(title: "Edit Gestures…", action: #selector(MenuAction.run), keyEquivalent: "")
-        let action = MenuAction { [weak self] in self?.openSettings() }
-        edit.target = action
-        edit.representedObject = action
-        return [status, edit]
-    }
-
     public func canEditSettings(whileRunning running: Bool) -> Bool { true }
 
     public func makeSettingsViewController() -> NSViewController? {
         SettingsControllers.hosting(GesturesSettingsView(module: self))
-    }
-
-    public func connectSettings(open: @escaping @MainActor () -> Void) {
-        openSettings = open
     }
 
     private static func recognizer(for settings: GestureSettings) -> Recognizer {
@@ -135,19 +119,5 @@ enum GesturesError: LocalizedError {
 
     var errorDescription: String? {
         "Allow Brol under Privacy & Security ▸ Accessibility, then switch Mouse Gestures on again."
-    }
-}
-
-/// A menu item needs an Objective-C target; the item keeps it alive as its represented object.
-@MainActor
-private final class MenuAction: NSObject {
-    private let action: @MainActor () -> Void
-
-    init(_ action: @escaping @MainActor () -> Void) {
-        self.action = action
-    }
-
-    @objc func run() {
-        action()
     }
 }

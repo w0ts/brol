@@ -29,10 +29,6 @@ public final class LauncherModule: BrolModule {
         session = nil
     }
 
-    public func menuItems() -> [NSMenuItem] {
-        session.map(LauncherMenu.items) ?? []
-    }
-
     public func makeSettingsViewController() -> NSViewController? {
         session.map { SettingsControllers.hosting(LauncherSettingsView(session: $0)) }
     }

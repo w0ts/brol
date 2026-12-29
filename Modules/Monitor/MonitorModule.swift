@@ -36,6 +36,4 @@ public final class MonitorModule: BrolModule {
         statusItem = nil
         model = nil
     }
-
-    public func menuItems() -> [NSMenuItem] { [] }
 }

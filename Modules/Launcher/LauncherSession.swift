@@ -73,7 +73,7 @@ final class LauncherSession {
 
     // MARK: - Launcher
 
-    func toggleLauncher() {
+    private func toggleLauncher() {
         if !launcher.isVisible { rescanInBackground() }
         launcher.toggle()
     }
