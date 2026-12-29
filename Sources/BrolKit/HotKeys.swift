@@ -10,19 +10,27 @@ struct HotKeyError: LocalizedError {
 
 /// A Carbon global shortcut, with press and release. Needs no permission.
 @MainActor
-final class HotKeys {
+public final class HotKeys {
     nonisolated private static let signature: OSType = 0x4272_4D63  // "BrMc"
+    private static var count: UInt32 = 0
+
+    /// Every handler gets every module's shortcuts: this tells them apart.
+    let id: EventHotKeyID
 
     private var handler: EventHandlerRef?
     private var key: EventHotKeyRef?
     private var action: (@MainActor (_ pressed: Bool, _ time: Double) -> Void)?
 
+    public init() {
+        id = EventHotKeyID(signature: Self.signature, id: Self.count)
+        Self.count += 1
+    }
+
     /// `action` gets the time of the event itself, in seconds, whenever it is delivered.
-    func register(_ spec: HotKeySpec, action: @escaping @MainActor (_ pressed: Bool, _ time: Double) -> Void) throws {
+    public func register(_ spec: HotKeySpec, action: @escaping @MainActor (_ pressed: Bool, _ time: Double) -> Void) throws {
         unregister()
         do {
             try installHandler(for: spec)
-            let id = EventHotKeyID(signature: Self.signature, id: 0)
             let status = RegisterEventHotKey(spec.keyCode, spec.modifiers, id, GetApplicationEventTarget(), 0, &key)
             guard status == noErr, key != nil else { throw HotKeyError(spec: spec, status: status) }
             self.action = action
@@ -32,7 +40,7 @@ final class HotKeys {
         }
     }
 
-    func unregister() {
+    public func unregister() {
         if let key { UnregisterEventHotKey(key) }
         key = nil
         action = nil
@@ -56,11 +64,11 @@ final class HotKeys {
             }
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             let time = GetEventTime(event)
-            let address = UInt(bitPattern: context)
+            let address = UInt(bitPattern: context), number = id.id
             return MainActor.assumeIsolated {
                 guard let pointer = UnsafeRawPointer(bitPattern: address) else { return OSStatus(eventNotHandledErr) }
                 let owner = Unmanaged<HotKeys>.fromOpaque(pointer).takeUnretainedValue()
-                guard let action = owner.action else { return OSStatus(eventNotHandledErr) }
+                guard number == owner.id.id, let action = owner.action else { return OSStatus(eventNotHandledErr) }
                 action(pressed, time)
                 return noErr
             }

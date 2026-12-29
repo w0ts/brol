@@ -1,4 +1,5 @@
 import AppKit
+import BrolKit
 import Observation
 
 /// Waits for the next key press with a modifier, inside Brol's own window. Escape or a click cancels.

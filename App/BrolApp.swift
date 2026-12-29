@@ -4,6 +4,7 @@ import BrolKit
 import ClaudeVoice
 import Cleanup
 import Clipboard
+import DarkMode
 import Gestures
 import Launcher
 import Logitech
@@ -21,7 +22,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     private let registry = ModuleRegistry(modules: [
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
-        LogitechModule(), GesturesModule(), BackupsModule(), CleanupModule(), MonitorModule(),
+        LogitechModule(), GesturesModule(), BackupsModule(), CleanupModule(), MonitorModule(), DarkModeModule(),
     ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private let updates = Updates()

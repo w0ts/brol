@@ -147,3 +147,8 @@ public final class MicMuteModule: BrolModule {
         try hotKeys.register(shortcut) { [weak self] in self?.shortcutUsed(pressed: $0, at: $1) }
     }
 }
+
+extension HotKeySpec {
+    /// ⌘§: tap to mute and unmute, hold to talk.
+    static let standard = HotKeySpec(keyCode: 10, modifiers: command)
+}

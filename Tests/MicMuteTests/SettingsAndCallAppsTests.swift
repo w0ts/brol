@@ -1,4 +1,5 @@
 import Testing
+import BrolKit
 @testable import MicMute
 
 struct HotKeySpecTests {

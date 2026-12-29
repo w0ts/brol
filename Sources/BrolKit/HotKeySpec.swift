@@ -1,23 +1,20 @@
 /// A global shortcut as Carbon takes it: a virtual key code and Carbon modifier bits.
-struct HotKeySpec: Equatable, Sendable {
-    static let command: UInt32 = 256
-    static let shift: UInt32 = 512
-    static let option: UInt32 = 2048
-    static let control: UInt32 = 4096
+public struct HotKeySpec: Equatable, Sendable {
+    public static let command: UInt32 = 256
+    public static let shift: UInt32 = 512
+    public static let option: UInt32 = 2048
+    public static let control: UInt32 = 4096
 
-    /// ⌘§: tap to mute and unmute, hold to talk.
-    static let standard = HotKeySpec(keyCode: 10, modifiers: command)
+    public let keyCode: UInt32
+    public let modifiers: UInt32
 
-    let keyCode: UInt32
-    let modifiers: UInt32
-
-    init(keyCode: UInt32, modifiers: UInt32) {
+    public init(keyCode: UInt32, modifiers: UInt32) {
         self.keyCode = keyCode
         self.modifiers = modifiers
     }
 
     /// From a stored `{keyCode, modifiers}` dictionary. A shortcut without a modifier would swallow a plain key.
-    init?(stored: [String: Any]) {
+    public init?(stored: [String: Any]) {
         func number(_ key: String) -> UInt32? {
             if let value = stored[key] as? Int { return UInt32(exactly: value) }
             return (stored[key] as? String).flatMap { UInt32($0) }
@@ -31,7 +28,7 @@ struct HotKeySpec: Equatable, Sendable {
 
     /// A key press as AppKit reports it (`NSEvent.ModifierFlags.rawValue`). nil without ⌘, ⌥ or ⌃:
     /// Shift alone would swallow ordinary typing.
-    init?(recordedKeyCode: UInt32, cocoaModifiers: UInt) {
+    public init?(recordedKeyCode: UInt32, cocoaModifiers: UInt) {
         let bits: [(UInt, UInt32)] = [
             (1 << 20, Self.command), (1 << 19, Self.option), (1 << 18, Self.control), (1 << 17, Self.shift),
         ]
@@ -41,11 +38,11 @@ struct HotKeySpec: Equatable, Sendable {
     }
 
     /// The form `init(stored:)` reads.
-    var stored: [String: Int] {
+    public var stored: [String: Int] {
         ["keyCode": Int(keyCode), "modifiers": Int(modifiers)]
     }
 
-    var label: String {
+    public var label: String {
         let symbols = [(Self.control, "⌃"), (Self.option, "⌥"), (Self.shift, "⇧"), (Self.command, "⌘")]
         return symbols.filter { modifiers & $0.0 != 0 }.map(\.1).joined() + keyName
     }
