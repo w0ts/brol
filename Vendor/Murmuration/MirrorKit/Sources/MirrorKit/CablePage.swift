@@ -1,4 +1,5 @@
 import Foundation
+import LightweightCodeRequirements
 import os
 
 /// The goggles' web page over the USB cable, under one address that is always the same. As long as this runs, `adb` carries that port of
@@ -50,6 +51,8 @@ public final class CablePage {
     /// `nil`: only the address with the port.
     private let door: LocalDoor?
     var hasShortAddress: Bool { door != nil }
+    /// `adb` listens at 127.0.0.1 alone, and browsers may ask at [::1] first: another program there would be taken for the goggles.
+    private let side: HeldPort
     private let log: Logger
     private let adb: Adb
     private let curl: Tool
@@ -68,15 +71,18 @@ public final class CablePage {
     /// How often goggles are looked at that do not run our software yet, as just after their start. It may be a phone.
     private var triesLeft = 0
     private static let tries = 12
+    /// Without the user's ~/.curlrc and proxies: it is about this Mac. And only at 127.0.0.1: the other side is ours.
+    nonisolated static let curl = Tool(["/usr/bin/curl", "-q", "-4", "--noproxy", "*"])
 
     convenience init(adb: Adb, hasShortAddress: Bool, log: Logger) {
-        self.init(adb: adb, curl: Tool(["/usr/bin/curl"]), lsof: Tool(["/usr/sbin/lsof"]), again: .seconds(10),
-                  door: hasShortAddress ? LocalDoor(port: UInt16(Self.shortPort), to: UInt16(Self.port)) : nil, log: log)
+        self.init(adb: adb, curl: Self.curl, lsof: Tool(["/usr/sbin/lsof"]), again: .seconds(10),
+                  door: hasShortAddress ? LocalDoor(port: UInt16(Self.shortPort), to: UInt16(Self.port)) : nil,
+                  side: HeldPort(UInt16(Self.port), to: UInt16(Self.port)), log: log)
     }
 
     /// `again`: after `adb` ended, as when another program starts its own.
-    init(adb: Adb, curl: Tool, lsof: Tool, again: Duration, door: LocalDoor?, log: Logger = Logger()) {
-        (self.adb, self.curl, self.lsof, self.again, self.door, self.log) = (adb, curl, lsof, again, door, log)
+    init(adb: Adb, curl: Tool, lsof: Tool, again: Duration, door: LocalDoor?, side: HeldPort, log: Logger = Logger()) {
+        (self.adb, self.curl, self.lsof, self.again, self.door, self.side, self.log) = (adb, curl, lsof, again, door, side, log)
     }
 
     public func start() {
@@ -88,7 +94,7 @@ public final class CablePage {
         }
         let words = adb.words(["track-devices", "-l"])
         do {
-            watch = try HelperProcess(words.program, words.arguments, cut: DeviceLists()) { [weak self] list in
+            watch = try HelperProcess(words.program, words.arguments, cut: DeviceLists(), only: words.only) { [weak self] list in
                 self?.changed(list)
             } ended: { [weak self] in
                 self?.ended()
@@ -131,7 +137,7 @@ public final class CablePage {
         check()
     }
 
-    private var tool: Tool? { adb.find().map { Tool([$0.path]) } }
+    private var tool: Tool? { adb.tool }
 
     private func later(_ what: @escaping @MainActor (CablePage) -> Void) {
         retry?.cancel()
@@ -159,14 +165,18 @@ public final class CablePage {
         } else {
             door?.close()
             isShort = false
+            // as long as our way is there a browser can still come
+            if mine == nil { side.release() }
         }
         state = now
     }
 
     private func ended() {
+        // `adb` itself is still there then, and our way with it
+        if watch?.isUnreadable != true { mine = nil }
         watch = nil
         run += 1
-        (devices, mine) = ([], nil)
+        devices = []
         become(.noGoggles)
         guard isOn else { return }
         later { $0.start() }
@@ -191,7 +201,11 @@ public final class CablePage {
             guard isOn, run == number, let adb = tool else { return }
             let (now, made) = await connect(devices, adb)
             if let made { await keep(made, adb) }
-            guard isOn, run == number else { return }
+            guard isOn, run == number else {
+                // when no newer look comes, nobody else gives it back
+                if mine == nil, !isOn || devices.isEmpty || tool == nil { side.release() }
+                return
+            }
             become(now)
             guard now == .noGoggles, triesLeft > 0 else { return }
             triesLeft -= 1
@@ -211,20 +225,29 @@ public final class CablePage {
     /// `made`: the goggles to which the way was made now.
     private func connect(_ devices: [String], _ adb: Tool) async -> (State, made: String?) {
         for device in devices where await adb.run(["-s", device, "shell", Self.isGoggles]).code == 0 {
+            do {
+                try await side.hold()
+            } catch {
+                log.info("port \(Self.port), IPv6: \(String(describing: error), privacy: .public)")
+                return (error == .taken ? .portTaken : .failed, nil)
+            }
             // another program may have made it, and keeps it
-            if await adb.run(["forward", "--list"]).said.contains(" \(Self.here) \(Self.socket)") {
-                guard await isOpenToAll() else { return (.ready, nil) }
+            let ways = await adb.run(["forward", "--list"])
+            if ways.said.contains(" \(Self.here) \(Self.socket)") {
+                if await isOnlyHere() { return (.ready, nil) }
                 if mine != nil { await adb.run(["forward", "--remove", Self.here]) }
                 mine = nil
                 return (.failed, nil)
             }
-            // `adb` itself does not tell: it takes the IPv6 side of a port whose other side somebody has. Refused: nobody is there
+            // somebody removed ours: the next one there is not ours
+            if ways.code == 0 { mine = nil }
+            // refused: nobody is there
             if await curl.run(["-s", "-o", "/dev/null", "-m", "2", Self.address]).code != Tool.refused {
                 return (.portTaken, nil)
             }
             let done = await adb.run(["-s", device, "forward", Self.here, Self.socket])
             guard done.code == 0 else { return (done.said.contains("in use") ? .portTaken : .failed, nil) }
-            if await isOpenToAll() {
+            guard await isOnlyHere() else {
                 await adb.run(["forward", "--remove", Self.here])
                 return (.failed, nil)
             }
@@ -233,9 +256,16 @@ public final class CablePage {
         return (.noGoggles, nil)
     }
 
-    /// An `adb` that was told to serve the whole network (-a) would let it in: not with us.
-    private func isOpenToAll() async -> Bool {
-        await lsof.run(["-nP", "-iTCP:\(Self.port)", "-sTCP:LISTEN", "-Fn"]).said.contains("n*:")
+    /// An `adb` that was told to serve the whole network (-a) would let it in: not with us. In doubt it does, as when `lsof` does not answer
+    /// or shows nobody: it does not see the programs of other users.
+    private func isOnlyHere() async -> Bool {
+        let words = ["-nP", "-iTCP:\(Self.port)", "-sTCP:LISTEN", "-Fn"]
+        var seen = await lsof.run(words)
+        // once more, when the Mac was only busy
+        if seen.code == -1 { seen = await lsof.run(words) }
+        // [::1] is the side that we hold
+        let places = seen.said.split(separator: "\n").filter { $0.hasPrefix("n") && $0 != "n[::1]:\(Self.port)" }
+        return seen.code == 0 && !places.isEmpty && places.allSatisfy { $0 == "n127.0.0.1:\(Self.port)" }
     }
 
     /// For the menu.
@@ -254,16 +284,26 @@ public final class CablePage {
 
 /// What `adb track-devices -l` writes: four hexadecimal digits, and as many bytes with a line for each device.
 struct DeviceLists: Cuts {
+    /// Something else is where the four digits should be. Where the next list begins is not known then.
+    struct NoLength: Error {}
+
+    /// Never more than one list that is not whole yet, so 64 KiB.
     private var rest = Data()
 
-    mutating func add(_ data: Data) -> [String] {
+    mutating func add(_ data: Data) throws -> [String] {
         rest.append(data)
         var all: [String] = []
-        while let size = Int(String(decoding: rest.prefix(4), as: UTF8.self), radix: 16), rest.count >= 4 + size {
+        while let size = try Self.size(rest.prefix(4)), rest.count >= 4 + size {
             all.append(String(decoding: rest.dropFirst(4).prefix(size), as: UTF8.self))
             rest = Data(rest.dropFirst(4 + size))
         }
         return all
+    }
+
+    /// `nil`: not all four are there yet. `Int` alone would take a sign too.
+    private static func size(_ digits: Data) throws -> Int? {
+        guard digits.allSatisfy({ Character(UnicodeScalar($0)).isHexDigit }) else { throw NoLength() }
+        return digits.count == 4 ? Int(String(decoding: digits, as: UTF8.self), radix: 16) : nil
     }
 
     /// Those that let us in, over USB: `adb` can have goggles in the Wi-Fi too.
@@ -287,13 +327,15 @@ struct Tool: Sendable {
     static let refused: Int32 = 7
     private static let longest = Duration.seconds(8)
     private let command: [String]
+    private let only: LaunchCodeRequirement?
 
-    init(_ command: [String]) {
-        self.command = command
+    /// `only`: macOS ends it before its first step when it is another program.
+    init(_ command: [String], only: LaunchCodeRequirement? = nil) {
+        (self.command, self.only) = (command, only)
     }
 
-    func words(_ more: [String]) -> (program: URL, arguments: [String]) {
-        (URL(filePath: command[0]), command.dropFirst() + more)
+    func words(_ more: [String]) -> (program: URL, arguments: [String], only: LaunchCodeRequirement?) {
+        (URL(filePath: command[0]), command.dropFirst() + more, only)
     }
 
     @discardableResult
@@ -306,7 +348,7 @@ struct Tool: Sendable {
     @discardableResult
     func runAndWait(_ more: [String], within limit: Duration = longest) -> Answer {
         let (process, output) = (Process(), Pipe())
-        (process.executableURL, process.arguments) = words(more)
+        (process.executableURL, process.arguments, process.launchRequirement) = words(more)
         process.standardInput = FileHandle.nullDevice
         (process.standardOutput, process.standardError) = (output, output)
         do {

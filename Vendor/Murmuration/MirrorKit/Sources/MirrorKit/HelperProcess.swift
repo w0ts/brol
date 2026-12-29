@@ -1,19 +1,24 @@
 import Foundation
+import LightweightCodeRequirements
 
 /// A program that runs beside the app. Its input stays open as long as the app lives: tg-mirror ends with it.
 @MainActor
 final class HelperProcess {
     private let process = Process()
     private let input = Pipe()
+    /// It said what nobody understands, and was ended for that.
+    private(set) var isUnreadable = false
 
-    /// `ended` comes once, after the last line. `cut`: what a line is for this program.
-    init(_ program: URL, _ arguments: [String], cut: any Cuts = Lines(), environment: [String: String]? = nil,
+    /// `ended` comes once, after the last line. `cut`: what a line is for this program; one that cannot be read ends it.
+    /// `only`: macOS ends it before its first step when it is another program.
+    init(_ program: URL, _ arguments: [String], cut: any Cuts = Lines(), environment: [String: String]? = nil, only: LaunchCodeRequirement? = nil,
          line: @escaping @MainActor (String) -> Void,
          ended: @escaping @MainActor () -> Void) throws {
         let output = Pipe()
         process.executableURL = program
         process.arguments = arguments
         process.environment = environment
+        process.launchRequirement = only
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -24,18 +29,27 @@ final class HelperProcess {
         try process.run()
         let reader = output.fileHandleForReading
         // reading waits as long as the program is quiet: on a thread of its own, for Swift's are few and all share them
-        let (said, says) = AsyncStream.makeStream(of: String.self)
+        let (said, says) = AsyncThrowingStream.makeStream(of: String.self)
         DispatchQueue(label: "MirrorKit.helper").async {
             var lines = cut
-            while true {
-                let data = reader.availableData
-                if data.isEmpty { break }
-                for text in lines.add(data) { says.yield(text) }
+            do {
+                while true {
+                    let data = reader.availableData
+                    if data.isEmpty { break }
+                    for text in try lines.add(data) { says.yield(text) }
+                }
+                says.finish()
+            } catch {
+                says.finish(throwing: error)
             }
-            says.finish()
         }
-        Task {
-            for await text in said { line(text) }
+        Task { [weak self, process] in
+            do {
+                for try await text in said { line(text) }
+            } catch {
+                self?.isUnreadable = true
+                if process.isRunning { process.terminate() }
+            }
             ended()
         }
     }

@@ -3,13 +3,13 @@ import Foundation
 import Testing
 @testable import MirrorKit
 
-@Test func listsComeInPieces() {
+@Test func listsComeInPieces() throws {
     var lists = DeviceLists()
     let one = "MADEUP1 device usb:1-1 product:x\n"
     let all = Data(("0000" + String(format: "%04x", one.utf8.count) + one).utf8)
-    #expect(lists.add(all.prefix(2)).isEmpty)
-    #expect(lists.add(all.dropFirst(2).prefix(20)) == [""])
-    #expect(lists.add(all.dropFirst(22)) == [one])
+    #expect(try lists.add(all.prefix(2)).isEmpty)
+    #expect(try lists.add(all.dropFirst(2).prefix(20)) == [""])
+    #expect(try lists.add(all.dropFirst(22)) == [one])
 }
 
 @Test func onlyOverTheCableAndOnlyWhoLetsUsIn() {
@@ -18,7 +18,7 @@ import Testing
 }
 
 /// A made-up adb and curl, whose folder says what is plugged in and who has the port.
-private struct Desk {
+struct Desk {
     let folder: URL
 
     init() throws {
@@ -27,14 +27,14 @@ private struct Desk {
         try plug([])
         try script("adb", #"""
         case "$*" in
-          track-devices*) last=none; while [ -e "$d" ]; do now=$(cat "$d/list"); [ "$now" = "$last" ] || { [ -z "$now" ] && printf 0000 || printf '%04x%s\n' $((${#now} + 1)) "$now"; last=$now; }; [ -e "$d/kill" ] && { rm "$d/kill"; exit; }; sleep 0.02; done ;;
-          *shell*) [ -e "$d/hangs" ] && exec sleep 30; [ -e "$d/slow" ] && sleep 0.2; case "$2" in phone*) exit 1;; esac; [ ! -e "$d/early" ] ;;
+          track-devices*) echo >>"$d/starts"; g=$(cat "$d/garbage" 2>/dev/null) && { printf %s "$g"; exec sleep 30; }; last=none; while [ -e "$d" ]; do now=$(cat "$d/list"); [ "$now" = "$last" ] || { [ -z "$now" ] && printf 0000 || printf '%04x%s\n' $((${#now} + 1)) "$now"; last=$now; }; [ -e "$d/odd" ] && { rm "$d/odd"; printf zzzz; exec sleep 30; }; [ -e "$d/kill" ] && { rm "$d/kill"; exit; }; sleep 0.02; done ;;
+          *shell*) [ -e "$d/hangs" ] && exec sleep 30; [ -e "$d/slow" ] && { : >"$d/looking"; sleep 0.2; }; case "$2" in phone*) exit 1;; esac; [ ! -e "$d/early" ] ;;
           "forward --list") cat "$d/forward" 2>/dev/null; true ;;
           "forward --remove "*) [ -e "$d/hangs" ] && exec sleep 30; echo "$*" >>"$d/log"; rm -f "$d/forward" ;;
           *forward*) echo "$*" >>"$d/log"; [ -e "$d/busy" ] && { echo "adb: error: cannot bind listener: Address already in use"; exit 1; }; echo "$2 $4 $5" >"$d/forward" ;;
         esac
         """#)
-        try script("lsof", #"[ -e "$d/wide" ] && echo 'n*:7333' || echo n127.0.0.1:7333"#)
+        try script("lsof", #"if [ -e "$d/seen" ]; then cat "$d/seen"; exit "$(cat "$d/code" 2>/dev/null || echo 0)"; fi; [ -e "$d/wide" ] && echo 'n*:7333' || echo n127.0.0.1:7333"#)
         try script("curl", #"""
         [ -e "$d/other" ] && exit
         [ -e "$d/forward" ] || exit 7
@@ -53,27 +53,32 @@ private struct Desk {
         try names.map { "\($0) device usb:1-1" }.joined(separator: "\n").write(to: folder.appending(path: "list"), atomically: true, encoding: .utf8)
     }
 
-    func put(_ name: String) throws { try "".write(to: folder.appending(path: name), atomically: true, encoding: .utf8) }
+    func put(_ name: String, _ text: String = "") throws { try text.write(to: folder.appending(path: name), atomically: true, encoding: .utf8) }
     func remove(_ name: String) throws { try FileManager.default.removeItem(at: folder.appending(path: name)) }
     var log: [String] {
         let text = try? String(contentsOf: folder.appending(path: "log"), encoding: .utf8)
         return (text ?? "").split(separator: "\n").map(String.init)
     }
 
+    var starts: Int { (try? Data(contentsOf: folder.appending(path: "starts")).count) ?? 0 }
+
+    /// `side`: not the real port, which may be in use on this Mac.
     @MainActor
-    func page(door: LocalDoor? = LocalDoor(port: 0, to: 9)) -> CablePage {
+    func page(door: LocalDoor? = LocalDoor(port: 0, to: 9), side: HeldPort = HeldPort(0, to: 9)) -> CablePage {
         let tool = { (name: String) in Tool([folder.appending(path: name).path]) }
-        return CablePage(adb: Adb(folder.appending(path: "adb")), curl: tool("curl"), lsof: tool("lsof"), again: .milliseconds(50), door: door)
+        return CablePage(adb: Adb(folder.appending(path: "adb")), curl: tool("curl"), lsof: tool("lsof"), again: .milliseconds(50), door: door, side: side)
     }
 }
 
 @MainActor
-private func wait(_ page: CablePage, for wanted: CablePage.State) async throws {
+func wait(_ page: CablePage, for wanted: CablePage.State) async throws {
     for _ in 0..<300 where page.state != wanted { try await Task.sleep(for: .milliseconds(20)) }
     #expect(page.state == wanted)
 }
 
-private let set = "-s goggles1 forward tcp:7333 localfilesystem:/data/tinkerglass/run/airdrop/usb.sock"
+let set = "-s goggles1 forward tcp:7333 localfilesystem:/data/tinkerglass/run/airdrop/usb.sock"
+/// Made by another program.
+let theirs = "goggles1 tcp:7333 localfilesystem:/data/tinkerglass/run/airdrop/usb.sock\n"
 
 @MainActor
 @Test func theSameAddressAfterEveryReplug() async throws {

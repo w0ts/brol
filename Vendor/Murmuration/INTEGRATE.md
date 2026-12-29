@@ -40,9 +40,12 @@ the hardened runtime, before the app itself. They need no entitlements. Build: `
 
 - `MirrorHost(adb:)` with a path: that program is taken, without a check.
 - Without it: the first of `/opt/homebrew/bin/adb`, `/usr/local/bin/adb`, `~/Library/Android/sdk/platform-tools/adb` that Google has
-  signed (team EQHXZ8M8AV). The reason: `adb` runs as a child of the app, and so with the app's right to record the screen. Homebrew's
-  `android-platform-tools` is Google's own file and passes. It is checked just before each start, not by macOS during it. `PATH` is not searched.
-- `tg-mirror` gets the same one in `TG_MIRROR_ADB`; empty means none.
+  signed under the name `adb` (team EQHXZ8M8AV), in all its architectures. The reason: `adb` runs as a child of the app, and so with the app's right to record the screen. Homebrew's
+  `android-platform-tools` is Google's own file and passes. MirrorKit checks the file before each start, and macOS the program itself as it starts (launch requirement):
+  a file exchanged in between is ended before it runs. `PATH` is not searched.
+- `tg-mirror` gets the same one in `TG_MIRROR_ADB`; empty means none. Known gap: it is checked when `tg-mirror` starts, and `tg-mirror` then
+  starts it by its path without a check. The same holds for `adb` when it starts its own server. Whoever may write to that folder could
+  exchange it.
 - It is looked for again for each use, so it may be installed later. If there is none: the two items for the web page are grey, "adb Not
   Installed". Screen mirroring over Wi-Fi still works. With Connection on USB the status line says "adb not installed".
 - MirrorKit starts `adb`'s server if none runs, and does not end it.
@@ -50,15 +53,24 @@ the hardened runtime, before the app itself. They need no entitlements. Build: `
 ## The web page over USB, and ports
 
 Goggles on the cable: `adb forward tcp:7333` to the page's socket, for http://goggles.localhost:7333/ and `/screen`. Only this Mac reaches it;
-an `adb` that serves the whole network (`-a`) is refused.
+an `adb` that serves the whole network (`-a`) is refused. So is one whose place `lsof` cannot show, such as another user's: "USB Connection
+Failed".
+
+`adb` listens at 127.0.0.1 only, and a browser may try `[::1]` first. So MirrorKit listens at `[::1]:7333` while the page is ready or its own
+forward exists, and passes everything on to 127.0.0.1:7333: no other program can answer there in place of the goggles. At most 64 connections;
+one on which nothing moves for 60 s ends, and all end with `stop()`. Tried with `curl` and `URLSession`, not with Safari, Chrome and Firefox.
 
 - A forward that is there already, from any program, is used and not removed. Only one that MirrorKit made is normally removed by
   `stop()`; it can stay if the app ends in the very moment in which it is made. It goes with the cable.
 - `tg-mirror` makes a second forward for screen mirroring over the cable: any free port of this Mac, removed as soon as it is connected.
-- Something else on 7333: "Port 7333 Used by Another App". No other port is taken in its place.
+- Something else on 7333, at 127.0.0.1 or `[::1]`: "Port 7333 Used by Another App". No other port is taken in its place.
+- Two apps with this version of MirrorKit: `[::1]:7333` belongs to the first one, and the second one says "Port 7333 Used by Another App".
+  When the first one has ended, the second one takes over the next time its menu opens. "Goggles Mirror" as delivered does not take it.
+- A device list of `adb` that cannot be read: `adb track-devices` is started again after 10 s.
 - Page not reachable (goggles' Wi-Fi or Web page off): a window says what is required.
 
-**Port 80 is off** (`hasShortAddress: false`), and nothing listens there. With `true` MirrorKit listens itself for http://goggles.localhost/:
+**Port 80 is off** (`hasShortAddress: false`), and nothing listens there. It must stay `false` until three things in `LocalDoor.swift` are
+solved: no idle timeout, no handling of errors of `accept`, and programs that bind the port later with a more exact address. With `true` MirrorKit listens itself for http://goggles.localhost/:
 
 - Without root or a password: macOS gives ports below 1024 to any program that binds all addresses (0.0.0.0 and ::), and to none that asks for
   127.0.0.1. So the socket asks for all, but is bound to the interface `lo0` first (`IP_BOUND_IF`, `IPV6_BOUND_IF`). In addition each
@@ -72,7 +84,7 @@ an `adb` that serves the whole network (`-a`) is refused.
 | What | What happens |
 |---|---|
 | `tg-mirror`, from any app or Terminal | The second one says "Screen mirroring already active" (lock `in-use`, see below) |
-| The forward on 7333 | Shared, see above |
+| The forward on 7333 | Shared, see above. `[::1]:7333` is not |
 | The old app "Goggles Mirror" | `mirror.runningPredecessor` is its `NSRunningApplication` while it runs. MirrorKit does not end it: ask the user, then `terminate()` |
 
 The old app removes the forward when it ends, even when it is used by others. MirrorKit notices the end of `predecessor` and makes its own.

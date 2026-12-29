@@ -2,7 +2,8 @@ import Foundation
 
 /// Cuts what comes from a program into its messages.
 protocol Cuts: Sendable {
-    mutating func add(_ data: Data) -> [String]
+    /// An error: it cannot be read, and neither can what comes after it.
+    mutating func add(_ data: Data) throws -> [String]
 }
 
 /// Into lines.
