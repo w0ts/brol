@@ -113,7 +113,6 @@ struct DetailPanel: View {
         TemperaturesCard(temperatures: details?.temperatures ?? [])
         power
         if let fans = details?.fans, !fans.isEmpty { Card { FansLine(fans: fans) } }
-        ListCard(title: "VOLTAGE", items: details?.voltages ?? []) { Row($0.id, Wording.measure($0)) }
         Card {
             VStack(spacing: 0) {
                 Header("FREQUENCY", detail: "")
@@ -126,7 +125,8 @@ struct DetailPanel: View {
 
     @ViewBuilder private var power: some View {
         if let power = details?.power {
-            PowerCard(power: power, isMeasuring: details?.isMeasuringPower ?? false, battery: reading.battery, isCPUOpen: isCPUOpen, onCPU: onCPU)
+            PowerCard(power: power, supply: details?.supply ?? .init(), isMeasuring: details?.isMeasuringPower ?? false,
+                      battery: reading.battery, isCPUOpen: isCPUOpen, onCPU: onCPU)
         }
     }
 
@@ -144,10 +144,6 @@ struct DetailPanel: View {
                 Row("Health", Wording.percent(details?.battery?.health))
                 Row("Charge Cycles", details?.battery?.cycles.map(String.init))
                 Row("Temperature", Wording.degrees(details?.battery?.celsius))
-                if let watts = details?.battery?.adapterRating { Row("Adapter Rating", "\(watts) W") }
-                if let volts = details?.battery?.adapterVolts {
-                    Row("Adapter Voltage", Wording.measure(.init(id: "", value: volts, unit: .volts)))
-                }
             }
         }
         power

@@ -68,6 +68,9 @@ final class SMC {
         return milliamperes * millivolts / 1_000_000
     }
 
+    var batteryVolts: Double? { value("B0AV").flatMap { $0 > 0 ? $0 / 1_000 : nil } }
+    var railVolts: Double? { value("VP0R") }
+
     /// Measured where the power comes in, so a little less than the adapter was asked for. nil without one.
     /// Times the current (ID0R) it is the adapter's power (PDTR), measured with a 20 W adapter.
     var adapterVolts: Double? { Adapter.volts(value("VD0R")) }

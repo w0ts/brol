@@ -25,25 +25,6 @@ struct Row: View {
     }
 }
 
-/// A titled list; left out when it is empty.
-struct ListCard<Item: Identifiable, Content: View>: View {
-    let title: String
-    var detail = ""
-    let items: [Item]
-    @ViewBuilder let row: (Item) -> Content
-
-    var body: some View {
-        if !items.isEmpty {
-            Card {
-                VStack(spacing: 0) {
-                    Header(title, detail: detail)
-                    ForEach(items, content: row)
-                }
-            }
-        }
-    }
-}
-
 /// All fans on one line.
 struct FansLine: View {
     let fans: [Details.Fan]

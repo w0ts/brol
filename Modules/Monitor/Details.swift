@@ -90,11 +90,17 @@ struct Details: Equatable, Sendable {
         var health: Double?
         var cycles: Int?
         var celsius: Double?
-        var volts: Double?
-        /// Of the power adapter; nil without one.
+    }
+
+    /// What the boxes of the power diagram tell beside their watts.
+    struct Supply: Equatable, Sendable {
+        /// nil without an adapter.
         var adapterVolts: Double?
-        /// What the adapter says it can give.
+        /// The watts the adapter says it can give.
         var adapterRating: Int?
+        /// Of the power bus everything in the Mac is fed from.
+        var railVolts: Double?
+        var batteryVolts: Double?
     }
 
     var section: Section
@@ -110,7 +116,7 @@ struct Details: Equatable, Sendable {
     var power: PowerUse?
     /// What was used takes two looks to know.
     var isMeasuringPower = false
-    var voltages: [Measure] = []
+    var supply = Supply()
     var fans: [Fan] = []
     var battery: Details.Battery?
 }

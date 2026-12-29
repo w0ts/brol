@@ -50,14 +50,14 @@ actor DetailReader {
             details.processes = networkRates.map(Self.named)
             details.addresses = Details.Address.main(of: Self.addresses())
         case .sensors:
-            let battery = battery()
             details.temperatures = sensors?.temperatures() ?? []
             details.power = sensors?.power(ports: USBPorts.read())
             details.isMeasuringPower = sensors?.isMeasuringPower ?? false
-            details.voltages = sensors?.voltages(battery: battery?.volts) ?? []
+            details.supply = supply()
             details.fans = smc?.fans ?? []
         case .battery:
             details.battery = battery()
+            details.supply = supply()
             details.power = sensors?.power(ports: USBPorts.read())
             details.isMeasuringPower = sensors?.isMeasuringPower ?? false
             details.processes = energy.watts.map { ProcessList.top($0.compactMap { id, watts in Self.path(of: id).map { .init(id: id, path: $0, value: watts) } }) }
@@ -200,17 +200,19 @@ actor DetailReader {
         return (adapter?[kIOPSPowerAdapterWattsKey] as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil }
     }
 
+    private func supply() -> Details.Supply {
+        .init(adapterVolts: smc?.adapterVolts, adapterRating: Self.adapterRating(), railVolts: smc?.railVolts, batteryVolts: smc?.batteryVolts)
+    }
+
     private func battery() -> Details.Battery? {
         Registry.services("AppleSmartBattery") { entry -> Details.Battery? in
             func number(_ key: String) -> NSNumber? { Registry.property(key, of: entry) as? NSNumber }
-            var battery = Details.Battery(cycles: number("CycleCount")?.intValue, celsius: smc?.batteryCelsius, adapterVolts: smc?.adapterVolts,
-                                          adapterRating: Self.adapterRating())
+            var battery = Details.Battery(cycles: number("CycleCount")?.intValue, celsius: smc?.batteryCelsius)
             let cells = Registry.property("BatteryData", of: entry) as? [String: Any]
             if let now = (cells?["NominalChargeCapacity"] as? NSNumber)?.doubleValue,
                let new = (cells?["DesignCapacity"] as? NSNumber)?.doubleValue, new > 0 {
                 battery.health = min(1, now / new)
             }
-            battery.volts = number("Voltage").map { $0.doubleValue / 1_000 }
             return battery
         }.first
     }

@@ -1,4 +1,4 @@
-/// The temperatures, power and voltages of the sensors sub panel. Apple does not document the sensors: their
+/// The temperatures and power of the sensors sub panel. Apple does not document the sensors: their
 /// names are from Stats (Monitor-NOTICE.txt); those this Mac does not have are left out.
 final class Sensors {
     private static let places = [
@@ -60,15 +60,5 @@ final class Sensors {
 
     func power(ports: [Details.Port]) -> PowerUse {
         isMeasuringPower ? .placeholder(sensors: powerLooks.last ?? [:], ports: ports) : PowerUse(looks: powerLooks, ports: ports)
-    }
-
-    func voltages(battery: Double?) -> [Details.Measure] {
-        [(PowerUse.Name.adapter, smc.adapterVolts), (PowerUse.Name.battery, battery)]
-            .compactMap { name, volts in volts.map { .init(id: name, value: $0, unit: .volts) } }
-            + measures([("Power Bus Rail", "VP0R")], .volts)
-    }
-
-    private func measures(_ wanted: [(name: String, key: String)], _ unit: Details.Measure.Unit) -> [Details.Measure] {
-        wanted.compactMap { name, key in smc.value(key).map { .init(id: name, value: $0, unit: unit) } }
     }
 }

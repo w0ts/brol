@@ -2,12 +2,15 @@ import SwiftUI
 
 /// Where the power comes from, where it goes, and a line for each part (the User's pick of the designs, 2026-12-27).
 struct PowerCard: View {
-    private static let box = CGSize(width: 72, height: 38)
+    private static let box = CGSize(width: 76, height: 38)
+    /// With a line for the voltage.
+    private static let sourceHeight: CGFloat = 51
     private static let gap: CGFloat = 8
     /// More boxes than this do not fit; the list has every port.
     private static let mostPorts = 4
 
     let power: PowerUse
+    let supply: Details.Supply
     /// Of the list: what flows is known at once.
     let isMeasuring: Bool
     /// nil on a Mac without one.
@@ -23,7 +26,7 @@ struct PowerCard: View {
     var body: some View {
         Card {
             VStack(spacing: 0) {
-                Header("POWER", detail: battery.map { "\($0.state.label) · \(Wording.percent($0.level) ?? "")" } ?? "").padding(.bottom, 5)
+                Header("POWER", detail: battery.map(state(of:)) ?? "").padding(.bottom, 5)
                 sources
                 if !ports.isEmpty { usb }
                 SplitBar(parts: isMeasuring ? [.init(value: 1, color: Tint.track)] : bar).padding(.vertical, 7)
@@ -32,21 +35,34 @@ struct PowerCard: View {
         }
     }
 
+    /// The box of the battery shows how full it is; the level is only written when there is no box.
+    private func state(of battery: Reading.Battery) -> String {
+        [battery.state.label, power.battery == nil ? Wording.percent(battery.level) : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
     // MARK: Flow
 
     private var sources: some View {
         HStack(spacing: 0) {
-            FlowBox(name: "Adapter", value: power.adapter.map(Self.watts) ?? "None", color: Tint.green, isOff: power.adapter == nil).frame(width: Self.box.width)
+            FlowBox(name: supply.adapterRating.map { "\($0) W Adapter" } ?? "Adapter", value: power.adapter.map(Self.watts) ?? "None",
+                    detail: supply.adapterVolts.map(Self.volts), color: Tint.green, isOff: power.adapter == nil)
+                .frame(width: Self.box.width)
+                .help(supply.adapterRating.map { "The adapter can give up to \($0) W." } ?? "")
             FlowLink(watts: power.adapter ?? 0, color: Tint.green) { [CGPoint(x: 0, y: $0.height / 2), CGPoint(x: $0.width, y: $0.height / 2)] }
-            FlowBox(name: "This Mac", value: power.own.map(Self.watts) ?? "–", color: Tint.blue).frame(width: Self.box.width)
+            FlowBox(name: "This Mac", value: power.own.map(Self.watts) ?? "–", detail: supply.railVolts.map(Self.volts), color: Tint.blue)
+                .frame(width: Self.box.width)
+                .help("The voltage is that of the power bus rail.")
             if let flow = power.battery {
                 let ends: (CGSize) -> [CGPoint] = { [CGPoint(x: 0, y: $0.height / 2), CGPoint(x: $0.width, y: $0.height / 2)] }
-                let color = flow > 0 ? Tint.green : Tint.amber
+                let color = abs(flow) < PowerUse.least ? Tint.gray : flow > 0 ? Tint.green : Tint.amber
                 FlowLink(watts: abs(flow), color: color) { flow > 0 ? ends($0) : ends($0).reversed() }
-                FlowBox(name: "Battery", value: Self.watts(abs(flow)), color: color, isOff: abs(flow) < PowerUse.least).frame(width: Self.box.width)
+                FlowBox(name: "Battery", value: Self.watts(abs(flow)), detail: supply.batteryVolts.map(Self.volts), color: color,
+                        isOff: abs(flow) < PowerUse.least, level: battery?.level)
+                    .frame(width: Self.box.width)
+                    .help(Wording.percent(battery?.level).map { "\($0) charged" } ?? "")
             }
         }
-        .frame(height: Self.box.height)
+        .frame(height: Self.sourceHeight)
     }
 
     /// From under this Mac to a box for each port.
@@ -149,6 +165,7 @@ struct PowerCard: View {
     }
 
     private static func watts(_ value: Double) -> String { Wording.measure(.init(id: "", value: value, unit: .watts)) }
+    private static func volts(_ value: Double) -> String { Wording.measure(.init(id: "", value: value, unit: .volts)) }
 }
 
 /// A bar divided by the parts' shares.
@@ -179,18 +196,29 @@ struct SplitBar: View {
 private struct FlowBox: View {
     let name: String
     let value: String
+    var detail: String?
     let color: Color
     var isOff = false
+    /// Fills the box from the left, as a bar.
+    var level: Double?
 
     var body: some View {
         VStack(spacing: 0) {
             Text(value).font(.system(size: 13, weight: .semibold))
-            Text(name).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+            Text(name).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            if let detail { Text(detail).font(.system(size: 10)).foregroundStyle(.secondary) }
         }
         .padding(.horizontal, 4)
         .opacity(isOff ? 0.5 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(alignment: .leading) {
+            if let level {
+                GeometryReader { space in color.opacity(0.25).frame(width: space.size.width * min(1, max(0, level))) }
+                    .clipShape(.rect(cornerRadius: 7))
+            }
+        }
         .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isOff ? Tint.track : color, lineWidth: 1.5))
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Wording.percent(level) ?? "")
     }
 }
