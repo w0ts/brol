@@ -1,0 +1,29 @@
+[package]
+name = "tg-mirror"
+description = "For the Mac: its screen in the goggles, over the cable or the Wi-Fi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# sockets that share a port, waiting on many of them, without unsafe code
+rustix = { version = "1", default-features = false, features = ["std", "event", "net"] }
+# the pairing is made of these public standards
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+crypto-bigint = { version = "0.5", default-features = false }
+ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
+hkdf = "0.12"
+sha2 = { version = "0.10", default-features = false }
+x25519-dalek = { version = "2", default-features = false, features = ["static_secrets"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

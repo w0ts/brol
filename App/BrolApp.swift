@@ -24,7 +24,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
         LogitechModule(), GesturesModule(), BackupsModule(), CleanupModule(), MonitorModule(), DarkModeModule(),
-    ] + [MurmurationModule()].compactMap { $0 })
+        MurmurationModule(),
+    ])
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private let updates = Updates()
     private var statusItem: NSStatusItem?

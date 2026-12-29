@@ -55,6 +55,18 @@ targets:
         buildPhase: resources
       - path: Modules/Monitor/Monitor-NOTICE.txt
         buildPhase: resources
+      # Murmuration's programs: one starts the other from beside itself.
+      - path: Vendor/Murmuration/helpers/tg-mirror
+        attributes: [CodeSignOnCopy]
+        buildPhase: {copyFiles: {destination: wrapper, subpath: Contents/Helpers}}
+      - path: Vendor/Murmuration/helpers/tg-mirror-capture
+        attributes: [CodeSignOnCopy]
+        buildPhase: {copyFiles: {destination: wrapper, subpath: Contents/Helpers}}
+      # Their licence, and those of the libraries in them, go along.
+      - path: Vendor/Murmuration/helpers/source/LICENSE
+        buildPhase: {copyFiles: {destination: resources, subpath: Murmuration}}
+      - path: Vendor/Murmuration/helpers/source/THIRD-PARTY-NOTICES
+        buildPhase: {copyFiles: {destination: resources, subpath: Murmuration}}
     dependencies:
       - package: BrolKit
         product: BrolModules

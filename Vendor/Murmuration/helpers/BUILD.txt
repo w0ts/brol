@@ -1,0 +1,3 @@
+Built with exactly this, from the folder "source" (Rust stable, Xcode's swiftc, arm64):
+  bash build.sh <folder for the two files>
+Tests: cargo test. Licence: MIT (source/LICENSE), libraries: source/THIRD-PARTY-NOTICES.

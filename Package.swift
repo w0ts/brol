@@ -6,7 +6,10 @@ import PackageDescription
 let modules = ["MicMute", "Launcher", "ClaudeVoice", "Widgets", "MiddleClick", "Logitech", "Gestures", "Backups", "Cleanup", "Monitor", "DarkMode", "Murmuration"]
 
 /// What a module needs besides BrolKit: the logic it takes from a submodule in Vendor/.
-let extraDependencies: [String: [Target.Dependency]] = ["Launcher": ["CapsCanaveralCore"]]
+let extraDependencies: [String: [Target.Dependency]] = [
+    "Launcher": ["CapsCanaveralCore"],
+    "Murmuration": [.product(name: "MirrorKit", package: "MirrorKit")],
+]
 
 /// Folders of a module that belong to an app extension or a helper, built by the Xcode project instead.
 let excludedSources: [String: [String]] = ["ClaudeVoice": ["Marker"], "Logitech": ["Logitech-NOTICE.txt"], "Monitor": ["Monitor-NOTICE.txt"]]
@@ -92,6 +95,9 @@ let macAppKit = Package.Dependency.package(url: "https://github.com/w0ts/mac-app
 /// Rectangle's pinned MASShortcut, with a patch so that it leaves other modules' hot keys alone.
 let masShortcut = Package.Dependency.package(path: "Vendor/MASShortcut")
 
+/// The goggles' screen mirroring, copied from the Murmuration project (Vendor/Murmuration/README.md).
+let mirrorKit = Package.Dependency.package(path: "Vendor/Murmuration/MirrorKit")
+
 let testedModules = ["MicMute", "MiddleClick", "ClaudeVoice", "Widgets", "Logitech", "Gestures", "Backups", "Cleanup", "Monitor", "DarkMode", "Murmuration"]
 
 let package = Package(
@@ -99,7 +105,7 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.macOS(.v26)],
     products: [.library(name: "BrolModules", targets: ["BrolKit", "Windows", "Clipboard"] + modules)],
-    dependencies: [masShortcut, macAppKit] + maccyPackages.map { .package(url: $0.url, exact: $0.version) },
+    dependencies: [masShortcut, macAppKit, mirrorKit] + maccyPackages.map { .package(url: $0.url, exact: $0.version) },
     targets: windowsTargets + clipboardTargets + [
         .target(name: "BrolKit", dependencies: [.product(name: "AppUpdater", package: "mac-app-kit")]),
         .testTarget(name: "BrolKitTests", dependencies: ["BrolKit"]),
