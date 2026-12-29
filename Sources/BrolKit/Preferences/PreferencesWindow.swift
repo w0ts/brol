@@ -4,8 +4,8 @@ import SwiftUI
 /// Brol's one settings window: a sidebar with General and one pane per module.
 @MainActor
 public final class PreferencesWindow: NSObject, NSWindowDelegate {
-    private static let size = NSSize(width: 940, height: 760)
-    private static let sidebarWidth: CGFloat = 210
+    private static let size = NSSize(width: 995, height: 760)
+    private static let sidebarWidth: CGFloat = 265
 
     private let model: PreferencesModel
     private let content: PreferencesContentController

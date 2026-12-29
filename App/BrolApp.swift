@@ -10,6 +10,7 @@ import Launcher
 import Logitech
 import MicMute
 import MiddleClick
+import Murmuration
 import Monitor
 import ServiceManagement
 import Widgets
@@ -23,7 +24,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
         MicMuteModule(), LauncherModule(), ClaudeVoiceModule(), WidgetsModule(),
         WindowsModule(), ClipboardModule(), MiddleClickModule(),
         LogitechModule(), GesturesModule(), BackupsModule(), CleanupModule(), MonitorModule(), DarkModeModule(),
-    ])
+    ] + [MurmurationModule()].compactMap { $0 })
     private let quitter = StandaloneQuitter(processes: WorkspaceProcesses())
     private let updates = Updates()
     private var statusItem: NSStatusItem?
@@ -96,7 +97,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     }
 
     private func refreshIcon() {
-        let fromModule = registry.modules.filter(registry.isRunning).compactMap(\.statusImage).first
+        let fromModule = StatusIcon.image(of: registry.modules.filter(registry.isRunning))
         let plain = NSImage(named: "BrolMenu")
         plain?.accessibilityDescription = "Brol"
         statusItem?.button?.image = fromModule ?? plain

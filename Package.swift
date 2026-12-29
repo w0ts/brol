@@ -3,7 +3,7 @@ import Foundation
 import PackageDescription
 
 /// Modules that are one plain target each, in `Modules/<Name>/`. Windows and Clipboard are declared below.
-let modules = ["MicMute", "Launcher", "ClaudeVoice", "Widgets", "MiddleClick", "Logitech", "Gestures", "Backups", "Cleanup", "Monitor", "DarkMode"]
+let modules = ["MicMute", "Launcher", "ClaudeVoice", "Widgets", "MiddleClick", "Logitech", "Gestures", "Backups", "Cleanup", "Monitor", "DarkMode", "Murmuration"]
 
 /// What a module needs besides BrolKit: the logic it takes from a submodule in Vendor/.
 let extraDependencies: [String: [Target.Dependency]] = ["Launcher": ["CapsCanaveralCore"]]
@@ -92,7 +92,7 @@ let macAppKit = Package.Dependency.package(url: "https://github.com/w0ts/mac-app
 /// Rectangle's pinned MASShortcut, with a patch so that it leaves other modules' hot keys alone.
 let masShortcut = Package.Dependency.package(path: "Vendor/MASShortcut")
 
-let testedModules = ["MicMute", "MiddleClick", "ClaudeVoice", "Widgets", "Logitech", "Gestures", "Backups", "Cleanup", "Monitor", "DarkMode"]
+let testedModules = ["MicMute", "MiddleClick", "ClaudeVoice", "Widgets", "Logitech", "Gestures", "Backups", "Cleanup", "Monitor", "DarkMode", "Murmuration"]
 
 let package = Package(
     name: "BrolKit",

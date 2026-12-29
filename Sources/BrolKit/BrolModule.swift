@@ -7,6 +7,7 @@ public enum ModulePermission: Sendable {
     case microphone
     case speechRecognition
     case notifications
+    case screenRecording
 }
 
 /// One tool inside Brol. The shell owns the only menu bar icon; a module never creates its own.
@@ -24,6 +25,8 @@ public protocol BrolModule: AnyObject {
     var onChange: () -> Void { get set }
     /// Replaces the shell's icon while this module has something to show (a muted mic).
     var statusImage: NSImage? { get }
+    /// True while `statusImage` warns that the screen is visible elsewhere: it then goes before other modules' icons.
+    var isStatusUrgent: Bool { get }
     /// Called when the module is switched on. Throwing leaves it off, with the message in the menu.
     func start() throws
     /// Must undo everything `start` did: hot keys, event taps, remaps.
@@ -51,6 +54,7 @@ public extension BrolModule {
     var standaloneApps: [StandaloneApp] { [] }
     var pausesForStandaloneApps: Bool { false }
     var statusImage: NSImage? { nil }
+    var isStatusUrgent: Bool { false }
     func menuItems() -> [NSMenuItem] { [] }
     var symbol: String { "puzzlepiece.extension" }
     var summary: String { "" }

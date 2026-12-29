@@ -13,6 +13,7 @@ public extension ModulePermission {
         case .microphone: "Microphone"
         case .speechRecognition: "Speech Recognition"
         case .notifications: "Notifications"
+        case .screenRecording: "Screen Recording"
         }
     }
 
@@ -28,6 +29,7 @@ public extension ModulePermission {
         case .microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         case .speechRecognition: SFSpeechRecognizer.authorizationStatus() == .authorized
         case .notifications: NotificationAccess.state == .allowed
+        case .screenRecording: CGPreflightScreenCaptureAccess()
         }
     }
 
@@ -38,6 +40,8 @@ public extension ModulePermission {
         case .microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
         case .speechRecognition: SFSpeechRecognizer.authorizationStatus() == .notDetermined
         case .notifications: NotificationAccess.state == .unasked
+        // macOS does not tell whether it has asked; `request` leads to the list in both cases.
+        case .screenRecording: !isGranted
         case .accessibility, .inputMonitoring: false
         }
     }
@@ -54,6 +58,10 @@ public extension ModulePermission {
             }
         case .notifications:
             await NotificationAccess.request()
+        case .screenRecording:
+            // Puts Brol in the list, and shows a question the first time only.
+            guard !CGRequestScreenCaptureAccess(), let url = settingsURL else { return }
+            _ = await MainActor.run { NSWorkspace.shared.open(url) }
         case .accessibility, .inputMonitoring:
             break
         }
@@ -67,6 +75,7 @@ public extension ModulePermission {
         case .inputMonitoring: anchor = "Privacy_ListenEvent"
         case .microphone: anchor = "Privacy_Microphone"
         case .speechRecognition: anchor = "Privacy_SpeechRecognition"
+        case .screenRecording: anchor = "Privacy_ScreenCapture"
         case .notifications: return NotificationAccess.settingsURL
         }
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
