@@ -5,6 +5,7 @@
 > This README is for developers.
 
 One macOS menu bar app (Swift, macOS 26) that holds several small tools as modules, off until switched on. MIT.
+It is the author's own collection, made after getting tired of having 20 little programs.
 
 ## Modules
 
