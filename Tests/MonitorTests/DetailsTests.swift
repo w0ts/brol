@@ -57,12 +57,14 @@ struct DetailsTests {
         let devices = [USBDevice(port: 1, location: 0x0012_0000, name: "Keyboard"), USBDevice(port: 1, location: 0x0010_0000, name: "Hub"),
                        USBDevice(port: 3, location: 0x0210_0000, name: "FM1")]
         let ports = Details.Port.all(places: [.init(number: 3, name: "right"), .init(number: 1, name: "left-back"), .init(number: 2, name: nil)], devices: devices,
-                                     power: [["PortIndex": 3, "Watts": 1_183]])
+                                     power: [["PortIndex": 3, "Watts": 1_183, "AdapterVoltage": 5_188]])
         #expect(ports == [.init(id: 1, name: "Left Back", device: "Hub", watts: nil), .init(id: 2, name: "Port 2", device: nil, watts: nil),
-                          .init(id: 3, name: "Right", device: "FM1", watts: 1.183)])
+                          .init(id: 3, name: "Right", device: "FM1", watts: 1.183, volts: 5.188)])
         // The power macOS noted a minute ago is not of a port that is empty now.
-        let empty = Details.Port.all(places: [.init(number: 3, name: "right", isConnected: false)], devices: devices, power: [["PortIndex": 3, "Watts": 1_183]])
+        let empty = Details.Port.all(places: [.init(number: 3, name: "right", isConnected: false)], devices: devices, power: [["PortIndex": 3, "Watts": 1_183, "AdapterVoltage": 5_188]])
         #expect(empty == [.init(id: 3, name: "Right", device: nil, watts: nil)])
+        let unpowered = Details.Port.all(places: [.init(number: 3, name: "right")], devices: [], power: [["PortIndex": 3, "Watts": 0, "AdapterVoltage": 0]])
+        #expect(unpowered.first?.volts == nil)
         #expect(USBDevice.port(ofPath: "IOService:/a@10F/hpm2@C/Port-USB-C@3") == 3)
         #expect(USBDevice.port(ofPath: "") == nil)
     }

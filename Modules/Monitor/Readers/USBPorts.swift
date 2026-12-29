@@ -48,7 +48,9 @@ extension Details.Port {
             // Unplugged since macOS noted the power.
             let output = !place.isConnected ? nil : power.first { ($0["PortIndex"] as? NSNumber)?.intValue == number }
             return Details.Port(id: number, name: place.name.map { $0.split(separator: "-").map(\.capitalized).joined(separator: " ") } ?? "Port \(number)",
-                                device: device?.name, watts: (output?["Watts"] as? NSNumber).map { $0.doubleValue / 1_000 })
+                                device: device?.name, watts: (output?["Watts"] as? NSNumber).map { $0.doubleValue / 1_000 },
+                                // macOS's name for it: what the Mac gives as an adapter.
+                                volts: (output?["AdapterVoltage"] as? NSNumber).flatMap { $0.doubleValue > 0 ? $0.doubleValue / 1_000 : nil })
         }
     }
 }

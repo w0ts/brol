@@ -2,9 +2,7 @@ import SwiftUI
 
 /// Where the power comes from, where it goes, and a line for each part (the User's pick of the designs, 2026-12-27).
 struct PowerCard: View {
-    private static let box = CGSize(width: 76, height: 38)
-    /// With a line for the voltage.
-    private static let sourceHeight: CGFloat = 51
+    private static let box = CGSize(width: 76, height: 51)
     private static let gap: CGFloat = 8
     /// More boxes than this do not fit; the list has every port.
     private static let mostPorts = 4
@@ -62,7 +60,7 @@ struct PowerCard: View {
                     .help(Wording.percent(battery?.level).map { "\($0) charged" } ?? "")
             }
         }
-        .frame(height: Self.sourceHeight)
+        .frame(height: Self.box.height)
     }
 
     /// From under this Mac to a box for each port.
@@ -78,7 +76,7 @@ struct PowerCard: View {
                         : [CGPoint(x: start, y: 0), CGPoint(x: start, y: turn), CGPoint(x: center, y: turn), CGPoint(x: center, y: size.height)]
                 }
                 .frame(height: 28)
-                FlowBox(name: port.device ?? port.name, value: port.watts.map(Self.watts) ?? "–", color: Tint.purple)
+                FlowBox(name: port.device ?? port.name, value: port.watts.map(Self.watts) ?? "–", detail: port.volts.map(Self.volts), color: Tint.purple)
                     .frame(width: box, height: Self.box.height)
                     .position(x: center, y: 28 + Self.box.height / 2)
                     .help("USB port \(port.name)")

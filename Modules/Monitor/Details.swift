@@ -69,6 +69,8 @@ struct Details: Equatable, Sendable {
         let device: String?
         /// Out of the Mac; nil without anything that takes power, and until macOS tells.
         let watts: Double?
+        /// Measured at the port, as old as the watts.
+        var volts: Double?
     }
 
     struct Address: Equatable, Sendable, Identifiable {
