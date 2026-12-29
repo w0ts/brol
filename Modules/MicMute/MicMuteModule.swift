@@ -7,7 +7,7 @@ import os
 /// One shortcut: a tap mutes and unmutes, holding it talks until the release. It is read from the default
 /// `micmute.toggle`, a dictionary of `keyCode` (virtual key code) and `modifiers` (Carbon bits); ⌘§ otherwise.
 @MainActor
-public final class MicMuteModule: NSObject, BrolModule {
+public final class MicMuteModule: BrolModule {
     public let id = "MicMute"
     public let title = "Mic Mute"
     public let standaloneApps = [StandaloneApp(bundleID: "com.muteem.ge", name: "Muteem")]
@@ -23,6 +23,8 @@ public final class MicMuteModule: NSObject, BrolModule {
     private let hotKeys = HotKeys()
     private var controller: MicController?
     private var watcher: InputWatcher?
+
+    public init() {}
 
     public func start() throws {
         let report: (String) -> Void = { Self.log.error("\($0, privacy: .public)") }
@@ -44,16 +46,6 @@ public final class MicMuteModule: NSObject, BrolModule {
         controller = nil
         statusImage = nil
         onChange()
-    }
-
-    public func menuItems() -> [NSMenuItem] {
-        guard let status = controller?.status else { return [] }
-        let toggleTitle = status == .live ? "Mute Microphone" : "Unmute Microphone"
-        let toggleItem = NSMenuItem(title: "\(toggleTitle)  \(shortcut.label)",
-                                    action: #selector(toggle), keyEquivalent: "")
-        toggleItem.target = self
-        let notes = [note(for: status), unmutableNote(status), "Hold \(shortcut.label) to talk", callNote()]
-        return [toggleItem] + notes.compactMap { $0 }.map(Self.label)
     }
 
     public func canEditSettings(whileRunning running: Bool) -> Bool { true }
@@ -115,6 +107,12 @@ public final class MicMuteModule: NSObject, BrolModule {
         }
     }
 
+    /// The idle devices that would stay live if an app picked them, while muted.
+    var unmutable: [String] {
+        guard let controller, controller.status == .muted else { return [] }
+        return controller.unmutable
+    }
+
     /// The call apps recording right now.
     func appsUsingTheMic() -> [String] {
         do {
@@ -126,11 +124,6 @@ public final class MicMuteModule: NSObject, BrolModule {
     }
 
     // MARK: - Actions
-
-    @objc private func toggle() {
-        controller?.toggle()
-        show()
-    }
 
     private func shortcutUsed(pressed: Bool, at time: Double) {
         controller?.shortcut(pressed: pressed, at: time)
@@ -150,34 +143,7 @@ public final class MicMuteModule: NSObject, BrolModule {
         onChange()
     }
 
-    // MARK: - Menu and settings
-
     private func registerShortcut() throws {
         try hotKeys.register(shortcut) { [weak self] in self?.shortcutUsed(pressed: $0, at: $1) }
-    }
-
-    private func note(for status: MicStatus) -> String? {
-        switch status {
-        case .partlyMuted(let names): "⚠︎ Still live: \(names.joined(separator: ", "))"
-        case .mutedElsewhere: "Muted outside Brol"
-        case .live, .muted, .talking: nil
-        }
-    }
-
-    /// The idle devices that would stay live if an app picked them.
-    private func unmutableNote(_ status: MicStatus) -> String? {
-        guard status == .muted, let names = controller?.unmutable, !names.isEmpty else { return nil }
-        return "Cannot be muted: \(names.joined(separator: ", "))"
-    }
-
-    private func callNote() -> String? {
-        let apps = appsUsingTheMic()
-        return apps.isEmpty ? nil : "Using the mic: \(apps.joined(separator: ", "))"
-    }
-
-    private static func label(_ text: String) -> NSMenuItem {
-        let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        return item
     }
 }

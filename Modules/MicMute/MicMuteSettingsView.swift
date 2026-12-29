@@ -25,6 +25,9 @@ struct MicMuteSettingsView: View {
             if let status = module.statusText {
                 Section("Now") {
                     LabeledContent("Microphone", value: status)
+                    if !module.unmutable.isEmpty {
+                        LabeledContent("Cannot be muted", value: module.unmutable.joined(separator: ", "))
+                    }
                     LabeledContent("Apps using the mic", value: callApps)
                 }
             }
