@@ -128,7 +128,8 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let sections = registry.modules.filter(registry.isRunning).map { (module: $0, items: $0.menuItems()) }
-        let tabbed = sections.filter { !$0.items.isEmpty }.map(\.module)
+            .filter { MenuTabs.hasActions($0.items) }
+        let tabbed = sections.map(\.module)
         menuTitleWidth = MenuWidth.widest(of: sections.flatMap(\.items))
         if let update = updates.menuItem() {
             menu.addItem(update)

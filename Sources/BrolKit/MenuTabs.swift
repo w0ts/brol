@@ -1,3 +1,5 @@
+import AppKit
+
 /// Which module's actions the menu shows.
 public enum MenuTabs {
     public static let key = "menu.selectedModule"
@@ -6,6 +8,12 @@ public enum MenuTabs {
     public static func selected(among ids: [String], remembered: String?) -> String? {
         guard let remembered, ids.contains(remembered) else { return ids.first }
         return remembered
+    }
+
+    /// A module gets a tab only for something to do: what it only tells is in Preferences.
+    @MainActor
+    public static func hasActions(_ items: [NSMenuItem]) -> Bool {
+        items.contains { $0.action != nil || $0.hasSubmenu || $0.view != nil }
     }
 
     private static let longestRow = 6

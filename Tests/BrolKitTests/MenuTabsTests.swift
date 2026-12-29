@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 @testable import BrolKit
 
@@ -10,6 +11,15 @@ import Testing
         #expect(MenuTabs.selected(among: ["MicMute", "Windows"], remembered: "Logitech") == "MicMute")
         #expect(MenuTabs.selected(among: ["MicMute"], remembered: nil) == "MicMute")
         #expect(MenuTabs.selected(among: [], remembered: "Windows") == nil)
+    }
+
+    @Test @MainActor func onlyModulesWithSomethingToDoHaveATab() {
+        #expect(!MenuTabs.hasActions([]))
+        #expect(!MenuTabs.hasActions([ActionItem.note("No device found"), .separator()]))
+        #expect(MenuTabs.hasActions([ActionItem.note("Keyboard: 80 %"), ActionItem("Backlight") {}]))
+        let parent = NSMenuItem(title: "Rectangle", action: nil, keyEquivalent: "")
+        parent.submenu = NSMenu()
+        #expect(MenuTabs.hasActions([parent]))
     }
 
     @Test func manyTabsTakeTwoRows() {
