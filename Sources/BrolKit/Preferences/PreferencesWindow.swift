@@ -52,7 +52,6 @@ public final class PreferencesWindow: NSObject, NSWindowDelegate {
 
     private func update() {
         guard let window, window.isVisible else { return }
-        window.title = model.selected?.title ?? "General"
         content.update()
     }
 
@@ -76,6 +75,7 @@ public final class PreferencesWindow: NSObject, NSWindowDelegate {
         split.addSplitViewItem(NSSplitViewItem(viewController: content))
 
         let window = NSWindow(contentViewController: split)
+        window.title = "Brol"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.setContentSize(Self.size)
         window.contentMinSize = NSSize(width: Self.size.width, height: 600)
