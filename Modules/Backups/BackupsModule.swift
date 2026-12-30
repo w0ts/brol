@@ -57,16 +57,16 @@ public final class BackupsModule: BrolModule {
         }
         if engine.alertsBlocked { items.append(ActionItem("⚠︎ Allow Notifications…") { [weak self] in self?.askForNotifications(again: true) }) }
         items.append(.separator())
-        if engine.local.needsDiskAccess { items.append(ActionItem("Allow Full Disk Access…") { Self.openDiskAccess() }) }
-        if !engine.config.sync.job.isEmpty, engine.local.sync?.isRunning != true {
+        if engine.local.needsDiskAccess { items.append(ActionItem("Allow Full Disk Access…") { BackupsLinks.openDiskAccess() }) }
+        if engine.canBackUpNow {
             items.append(ActionItem("Back Up Now") { [weak self] in self?.backUp() })
         }
         items.append(ActionItem("Check Now") { engine.checkNow() })
         if !engine.config.sync.log.isEmpty {
-            items.append(ActionItem("Open Sync Log") { Self.open(engine.config.sync.log) })
+            items.append(ActionItem("Open Sync Log") { BackupsLinks.open(engine.config.sync.log) })
         }
         if let report = engine.local.auditReport {
-            items.append(ActionItem("Open Excludes Report") { Self.open(report) })
+            items.append(ActionItem("Open Excludes Report") { BackupsLinks.open(report) })
         }
         return items
     }
@@ -90,10 +90,6 @@ public final class BackupsModule: BrolModule {
         }
     }
 
-    private static func openDiskAccess() {
-        openSystemSettings("com.apple.preference.security?Privacy_AllFiles")
-    }
-
     /// Then checks again, so that what could not be told is told now.
     private func askForNotifications(again: Bool = false) {
         Task { [weak self] in
@@ -109,14 +105,5 @@ public final class BackupsModule: BrolModule {
             }
             if NotificationAccess.state == .allowed { self?.engine?.tellAgain() }
         }
-    }
-
-    private static func openSystemSettings(_ pane: String) {
-        guard let url = URL(string: "x-apple.systempreferences:\(pane)") else { return }
-        NSWorkspace.shared.open(url)
-    }
-
-    private static func open(_ path: String) {
-        NSWorkspace.shared.open(URL(fileURLWithPath: path.expandingTilde))
     }
 }

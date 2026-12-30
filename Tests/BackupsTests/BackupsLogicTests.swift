@@ -234,3 +234,16 @@ struct ConfigAndAuditTests {
         #expect(ExcludeAudit(summary: "nothing", written: now) == nil)
     }
 }
+
+struct FindingOrderTests {
+    @Test func problemsComeFirstAndNothingIsLeftOut() {
+        let findings = (Finding.Level.allCases + Finding.Level.allCases).enumerated().map { index, level in
+            Finding(id: "\(index)", name: "", level: level, detail: "")
+        }
+        let sorted = findings.worstFirst
+        #expect(sorted.map(\.level).prefix(2) == [.problem, .problem])
+        #expect(sorted.map(\.level).suffix(2) == [.good, .good])
+        #expect(sorted.count == findings.count)
+        #expect(sorted.first?.id == "4")
+    }
+}

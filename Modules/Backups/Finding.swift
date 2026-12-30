@@ -2,7 +2,7 @@ import Foundation
 
 /// The result of one check: one line in the menu.
 struct Finding: Equatable, Sendable, Identifiable {
-    enum Level: Equatable, Sendable {
+    enum Level: Equatable, Sendable, CaseIterable {
         case good
         case busy
         /// Could not be checked, which is not a failed backup.
@@ -31,6 +31,13 @@ struct Finding: Equatable, Sendable, Identifiable {
     }
 
     var alertKey: String { "\(id):\(kind)" }
+}
+
+extension [Finding] {
+    /// Problems on top, what is fine last; otherwise in the order of the checks.
+    var worstFirst: [Finding] {
+        [Finding.Level.problem, .unknown, .notice, .busy, .good].flatMap { level in filter { $0.level == level } }
+    }
 }
 
 enum Age {

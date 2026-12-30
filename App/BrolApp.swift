@@ -40,6 +40,9 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
     /// Modules being switched on, maybe with a question open; another switch for them is ignored meanwhile.
     private var switching: Set<String> = []
     private lazy var preferences = PreferencesWindow(host: self)
+    private lazy var notificationClicks = NotificationClicks(modules: modules.map(\.id)) { [weak self] in
+        self?.preferences.show($0)
+    }
 
     var modules: [any BrolModule] { registry.modules }
     var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
@@ -69,6 +72,7 @@ final class BrolApp: NSObject, NSApplicationDelegate, NSMenuDelegate, Preference
             await startEnabledModules()
             watchForStandaloneApps()
         }
+        notificationClicks.listen()
         refreshIcon()
         quitOnSignals()
         updates.appLaunched()

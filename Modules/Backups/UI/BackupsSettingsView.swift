@@ -13,6 +13,7 @@ struct BackupsSettingsView: View {
 
     var body: some View {
         Form {
+            StatusSection(engine: engine)
             ExcludesSection(model: engine.excludes)
             Section("This Mac") {
                 Toggle("Check Time Machine", isOn: $draft.timeMachine)

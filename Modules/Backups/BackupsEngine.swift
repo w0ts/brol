@@ -36,6 +36,7 @@ final class BackupsEngine {
 
     var servers: [Finding] { board.findings(for: config.servers) }
     var findings: [Finding] { local.findings + servers }
+    var canBackUpNow: Bool { !config.sync.job.isEmpty && local.sync?.isRunning != true }
 
     init(file: URL = BackupsConfig.file, defaults: UserDefaults = .standard) throws {
         config = try BackupsConfig.load(from: file)
@@ -95,7 +96,7 @@ final class BackupsEngine {
     func backUpNow() async throws {
         guard !isStopped else { return }
         local = await LocalChecks.run(config, now: Date())
-        guard !config.sync.job.isEmpty, local.sync?.isRunning != true else { return onChange() }
+        guard canBackUpNow else { return onChange() }
         let target = "gui/\(getuid())/\(config.sync.job)"
         let result = try await CommandRunner.run("/bin/launchctl", ["kickstart", "-k", target], timeout: 30)
         guard result.status == 0 else { throw BackupsError.jobNotStarted(config.sync.job) }
