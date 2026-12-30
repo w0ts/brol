@@ -24,6 +24,7 @@ It is the author's own collection, made after getting tired of having 20 little 
 | Cleanup | What can go when the disk fills up: build folders, caches, merged worktrees, Time Machine's snapshots. You pick | Brol |
 | System Monitor | CPU, GPU, memory, disk, network, fans and battery in one panel, with live gauges in the menu bar | Brol, sensors read as in [Stats](https://github.com/exelban/stats) and [macmon](https://github.com/vladkens/macmon) |
 | Dark Mode | One shortcut, ⌃⌥⌘T, to go from Light to Dark to Auto | Brol, after [Nightfall](https://github.com/r-thomson/Nightfall) |
+| Murmuration Screen Mirroring | This Mac's screen in DJI Goggles 3 that run Murmuration, over USB or Wi-Fi | [Murmuration](https://github.com/w0ts/murmuration) |
 
 Pairing with a Logi Bolt receiver has only been tested against a simulated receiver so far, not on real hardware.
 
